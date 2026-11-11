@@ -1,0 +1,19 @@
+# Machine-local files and downloaded/generated VM artifacts
+.local/
+.env
+.env.*
+!.env.example
+*.iso
+*.qcow2
+*.qcow2.*
+*.raw
+*.vmdk
+*.vdi
+*.fd
+*.log
+
+# Private material
+*.key
+*.pem
+*.p12
+*.pfx

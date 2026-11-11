@@ -1,0 +1,10 @@
+# Minimal bootable VM foundation. Firmware/microcode are unnecessary for this VM.
+base
+linux
+btrfs-progs
+dosfstools
+networkmanager
+openssh
+sudo
+qemu-guest-agent
+nano

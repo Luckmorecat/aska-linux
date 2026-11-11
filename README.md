@@ -1,0 +1,87 @@
+# Aska Linux
+
+A lean, convenient Arch Linux setup built around Hyprland. Aska keeps the
+useful parts of a complete desktop while making every package, service, and
+configuration choice deliberate and understandable.
+
+The project starts as a reproducible configuration on top of Arch: explicit
+package lists, system configuration, per-user dotfiles, and small, repeatable
+setup steps. The first target is a VM playground; physical hardware comes later.
+
+## Principles
+
+- Start with a working core: boot, networking, audio, authorization, locking,
+  and screen sharing belong in a usable desktop.
+- Keep core, desktop, development, gaming, and hardware choices separable.
+- Add applications when needed and keep configuration in Git.
+- Share system packages while separating identities, private data, credentials,
+  and development toolchains.
+- Design updates, recovery, backups, and boot security alongside the system.
+
+## Intended account model
+
+| Account | Purpose | Privilege |
+| --- | --- | --- |
+| `admin` | System maintenance and shared packages | Only account with sudo |
+| `worker` | Professional development and work data | Regular user; private home |
+| `hobby` | Personal projects | Regular user; private home |
+| `gamer` | Gaming | Regular user; private home |
+
+The intended workflow is graphical login to `gamer` with concurrent SSH access
+to `worker`. Prefer mise for development tools, with per-user configuration and
+project-specific versions. Separate accounts share a kernel; stronger isolation
+for untrusted software remains a design question.
+
+## First milestone: VM playground
+
+Build a fresh x86-64 Arch VM on the current Omarchy host using QEMU/KVM and
+virt-manager. Store its virtual disk as a file on the external SSD.
+
+| Component | Starting configuration |
+| --- | --- |
+| CPU / memory | 4 vCPUs / 8 GiB RAM |
+| Firmware | UEFI |
+| Disk | 80 GiB sparse qcow2 on the external SSD |
+| Networking | libvirt NAT |
+| Host storage | Dedicated filesystem on the external SSD |
+
+Follow [the playground setup and current status](docs/playground.md). The SSD
+hosts VM files; the guest receives a virtual disk. The first guest installation
+uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](docs/arch-base.md).
+
+The Arch base is installed and verified: it cold-boots from its virtual disk,
+with working networking, admin SSH/sudo, and no failed systemd units. Desktop
+setup and the worker/hobby/gamer account model are the next milestones.
+
+## Build in steps
+
+1. Prepare the repository, host virtualization, external storage, and an Arch
+   installer VM.
+2. Install a bootable Arch base; verify networking and administrative access.
+3. Implement private accounts, admin-only sudo, and SSH access.
+4. Add Hyprland and the supporting desktop components in small increments.
+5. Add development and gaming selections independently.
+6. Test updates, rollback, backup restoration, and boot security.
+7. Reproduce the accepted setup on physical hardware and validate real graphics,
+   gaming, suspend/resume, and peripherals.
+
+Common configuration should be reusable with small hardware selections. The
+VM has its own virtual hardware needs. Physical machine presets are still open.
+Btrfs + LUKS, Snapper/snap-pac, restic, and systemd-boot with signed UKIs/sbctl
+are proposals to evaluate when their milestones arrive.
+
+## Repository
+
+- `docs/playground.md` — first milestone, setup procedure, and validation.
+- `docs/arch-base.md` — staged Arch installation, guest layout, and access.
+- `docs/reference/aska_linux_handoff.md` — original design context, retained as
+  a historical reference. Its proposals are not completed implementation.
+- `scripts/inspect-host.sh` — read-only host and storage checks.
+- `scripts/create-playground.sh` — creates the installer VM on prepared external
+  storage; requires an already verified Arch ISO.
+- `packages/arch-vm-base.txt` and `scripts/guest/` — minimal VM package selection
+  and the guest partitioning, installation, and configuration steps.
+
+Add package manifests, system configuration, and dotfiles as each layer is
+implemented and verified. Keep disk images, installer ISOs, credentials, and
+machine-local values outside Git.
