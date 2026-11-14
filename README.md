@@ -26,31 +26,35 @@ required separate maintenance account or predefined work/gaming role.
 
 Aska does not provision additional users. Add them manually if needed and choose
 their permissions explicitly. Existing users and their data are preserved.
-The current SSH baseline permits only the selected primary user. Desktop login
+The optional `ssh` preset permits only the selected primary user. Desktop login
 uses normal local accounts without assuming a fixed username.
 
 ## Apply to an installed Arch system
 
 Use [the reusable bootstrap guide](docs/bootstrap.md) after installing and
-booting Arch. Copy the complete source repository and prepare the administrator's
-public SSH key. Preview is the default; application requires an explicit flag:
+booting Arch. Copy the complete source repository. SSH is optional; local setup
+needs no key. Preview is the default; application requires an explicit flag:
 
 ```sh
-./setup.sh --user alex --preset base --ssh-key /path/to/alex.pub --plan
-sudo ./setup.sh --user alex --preset base --ssh-key /path/to/alex.pub --apply
+./setup.sh --user alex --preset base --plan
+sudo ./setup.sh --user alex --preset base --apply
 ```
 
-The `security` preset adds UFW and requires `--ssh-from IPV4`; the `vm` preset
-adds QEMU integration. The `desktop-hyprland` preset adds password login and a
+The `security` preset adds UFW with no inbound exceptions. Add `--preset ssh`
+and a public key for remote access; combining SSH with security requires
+`--ssh-from IPV4`. The `vm` preset adds QEMU integration. The `desktop-hyprland` preset adds password login and a
 usable desktop; see [the desktop guide](docs/desktop-hyprland.md). All include
-`base`. Test a new admin SSH login and sudo,
-then repeat the same preset/user/source arguments with `--confirm` before the
+`base`. Test a new local password login and sudo (also a new SSH login when
+selected), then repeat the same preset/user/source arguments with `--confirm` before the
 10-minute rollback expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
 system. Disk preparation and boot installation remain separate. Only one primary
 user is managed; multi-account provisioning has been removed. The Hyprland
 desktop is available as an optional preset.
+
+See [maintenance and recovery](docs/maintenance-recovery.md) for updates, console
+recovery, and tested backup restoration.
 
 ## First milestone: VM playground
 
@@ -80,6 +84,11 @@ greetd/tuigreet password login is implemented; see
 See the [bootstrap validation record](docs/bootstrap-validation.md) for the
 checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
 
+The [basic desktop checkpoint](docs/basic-validation.md) verifies a complete
+blank-disk VM installation with local password access, optional SSH, and tested
+console/file/VM recovery. The base is ready for independent use within that
+VM-tested scope; physical hardware remains a separate milestone.
+
 ## Build in steps
 
 1. Prepare the repository, host virtualization, external storage, and an Arch
@@ -87,9 +96,9 @@ checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
 2. Install a bootable Arch base; verify networking and administrative access.
 3. Apply the guest firewall and verify administrative access after reboot.
 4. Verify one configurable primary user, private home, sudo, and SSH access.
-5. Add Hyprland and the supporting desktop components in small increments.
-6. Add development and gaming selections independently.
-7. Test updates, rollback, backup restoration, and boot security.
+5. Verify Hyprland, optional SSH, maintenance, and basic recovery on a fresh VM.
+6. Add development and gaming selections independently, only when needed.
+7. Evaluate automated backups, snapshots, encryption, and boot security.
 8. Reproduce the accepted setup on physical hardware and validate real graphics,
    gaming, suspend/resume, and peripherals.
 
@@ -107,6 +116,8 @@ are proposals to evaluate when their milestones arrive.
 - `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
 - `docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
+- `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
+- `docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
 - `docs/single-user-validation.md` — configurable-user and migration checks.
 - `docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.

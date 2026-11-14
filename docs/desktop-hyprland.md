@@ -2,23 +2,21 @@
 
 `desktop-hyprland` adds a local desktop to the installed Arch bootstrap. It
 depends on `base`, uses the chosen primary administrator, and creates no extra
-human accounts. The existing base still requires a public SSH key. Local
-password login does not enable password authentication over SSH.
+human accounts. No SSH key is needed. Remote access is a separate `ssh` preset;
+local password login does not enable password authentication over SSH.
 
 ## Install
 
-From the target's source checkout, add the desktop to your existing selections:
+From the target's source checkout on tty2 (Ctrl+Alt+F2), select the desktop:
 
 ```sh
-sudo ./setup.sh --user alex --preset security --preset desktop-hyprland \
-  --ssh-from 192.168.122.1 --plan
-sudo ./setup.sh --user alex --preset security --preset desktop-hyprland \
-  --ssh-from 192.168.122.1 --apply
+sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --plan
+sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --apply
 ```
 
-Use your actual username and trusted SSH source. Add `--preset vm` on QEMU/KVM.
-For a newly created primary user, supply `--ssh-key /path/to/alex.pub` as in the
-[bootstrap guide](bootstrap.md). Complete a fresh SSH login and password-required
+Use your actual username. Add `--preset vm` on QEMU/KVM. For remote access,
+add `--preset ssh`, a public key, and `--ssh-from IPV4` as in the
+[bootstrap guide](bootstrap.md). Complete a fresh local password login and
 sudo, then repeat the selections with `--confirm` within ten minutes, before
 rebooting. Use `--verify` afterward. Configuration verification does not replace
 testing password login and rendering at the VM or physical console.
@@ -92,8 +90,9 @@ keep the default Aska command for normal first login.
 
 ## Recovery and hardware
 
-Keep SSH access available during initial desktop testing. A separate text
-console (for example Ctrl+Alt+F2) also allows password login. Pending apply can
+A separate text console (Ctrl+Alt+F2) allows password login even if the desktop
+is broken. SSH is optional. See [maintenance and recovery](maintenance-recovery.md)
+for console repair and backup restoration. Pending apply can
 be restored with `sudo ./setup.sh --rollback`: it restores managed desktop
 system files, the previous boot target, and login service states along with
 the access baseline. It stops the graphical session. Installed packages and

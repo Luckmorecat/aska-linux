@@ -33,15 +33,17 @@ begin_transaction() {
   : > "$transaction/existing"
   : > "$transaction/absent"
   : > "$transaction/services"
-  for relative in etc/ssh/sshd_config etc/ssh/sshd_config.d/00-aska-base.conf \
-    "etc/sudoers.d/10-$admin_user"; do
-    save_file "$relative"
-  done
-  for service in sshd; do
-    enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
-    active=$(systemctl is-active "$service.service" 2>/dev/null || true)
-    printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
-  done
+  save_file "etc/sudoers.d/10-$admin_user"
+  if has_step ssh; then
+    for relative in etc/ssh/sshd_config etc/ssh/sshd_config.d/00-aska-base.conf; do
+      save_file "$relative"
+    done
+    for service in sshd; do
+      enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
+      active=$(systemctl is-active "$service.service" 2>/dev/null || true)
+      printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
+    done
+  fi
   if has_step firewall; then
     for relative in etc/default/ufw etc/ufw/ufw.conf etc/ufw/user.rules etc/ufw/user6.rules; do
       save_file "$relative"

@@ -61,6 +61,7 @@ verify_ssh_policy
 set -euo pipefail
 source "$1/scripts/lib/bootstrap.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
+has_step() { [[ $1 == ssh ]]; }
 systemctl() { return 1; }
 ufw() { return 1; }
 state=$2

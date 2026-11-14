@@ -54,6 +54,9 @@ and `@pkg` for `/var/cache/pacman/pkg`. They use zstd compression and noatime.
 UUID-based fstab entries mount each subvolume explicitly. The EFI partition is
 mounted with `umask=0077`. No swap was configured in this milestone.
 
+The following procedure now defaults to local password access. Historical
+verification above describes the earlier SSH-enabled playground.
+
 ## Installation stages
 
 1. Boot the verified Arch ISO in UEFI mode. A separate read-only seed CD carries
@@ -69,7 +72,9 @@ mounted with `umask=0077`. No swap was configured in this milestone.
    the mounted root and EFI partition against the guest partition UUIDs, uses
    `pacstrap -K` with
    `packages/arch-base.txt` plus `packages/presets/vm.txt`, and generates
-   `/mnt/etc/fstab`. Omitting `--preset vm` installs only the common base.
+   `/mnt/etc/fstab`. Omitting `--preset vm` installs only the common base. For optional installed
+   SSH access, add `--ssh-key /path/to/alex.pub` explicitly. The live installer
+   key is never copied automatically into the installed system.
 4. Review fstab, then run:
 
    ```sh
@@ -84,7 +89,7 @@ mounted with `umask=0077`. No swap was configured in this milestone.
 6. Sync and unmount the target, shut down the installer, then cold-boot the VM
    using its disk-only persistent definition. No installation media is attached
    for this verification.
-7. Verify admin SSH access, password-protected sudo, boot, networking, services,
+7. Verify local password login, password-protected sudo, boot, networking, services,
    mounts, and the absence of failed systemd units.
 
 Do not rerun the partition script on an installed guest. These scripts are
@@ -93,7 +98,8 @@ specific to this VM layout; they are not a bare-metal installation procedure.
 ## Package and configuration choices
 
 The common manifest includes `base`, `linux`, `btrfs-progs`, `dosfstools`,
-`networkmanager`, `openssh`, `sudo`, and `nano`. The optional VM preset adds
+`networkmanager`, `sudo`, and `nano`. OpenSSH is added only when
+`--ssh-key` is supplied to the VM installer. The optional VM preset adds
 `qemu-guest-agent`; it is already installed in this VM. Dependencies are resolved
 by pacman. Kernel firmware and CPU microcode are omitted for the virtual hardware;
 physical-machine packages will be selected separately. The bootstrap scripts still
@@ -102,7 +108,8 @@ bare-metal installer.
 
 The hostname is `aska-vm`, timezone `Europe/Kyiv`, locale `en_US.UTF-8`, and
 console keymap `us`. NetworkManager handles the virtio Ethernet connection.
-NetworkManager, sshd, and systemd-timesyncd are enabled. The QEMU guest agent is
+NetworkManager and systemd-timesyncd are enabled; sshd is enabled only when
+an installation key was supplied. The QEMU guest agent is
 a static unit activated by its virtio channel through a udev rule.
 
 systemd-boot loads `/vmlinuz-linux` and `/initramfs-linux.img` from the EFI
@@ -114,12 +121,14 @@ Serial-console output is enabled alongside the graphical console.
 The sole regular user created at this stage is the selected `--user` (the
 original playground used `admin`). The installer stages that choice in
 `/etc/aska-install-user`; configuration validates it before changing the system.
-The user receives a private `0700` home, a public SSH key, and a dedicated
+The user receives a private `0700` home and a dedicated
 `/etc/sudoers.d/10-NAME` rule granting password-required sudo. The root password
-is locked. Installed SSH permits only the chosen user, uses public keys, and disables password authentication and root login. The live
+is locked. Set the primary user password before reboot or there will be no
+usable login. If a public key was explicitly supplied, installed SSH permits only the chosen user, uses public keys, and disables password authentication and root login. The live
 installer's root SSH bootstrap is not copied into the installed root account.
 
-Continue with the [guest security baseline](security-baseline.md), repeating
+Continue with the [bootstrap guide](bootstrap.md), selecting desktop/security
+and optionally SSH, repeating
 `--user NAME` for the selected account. Additional users are created manually
 only if needed; desktop setup follows separately.
 

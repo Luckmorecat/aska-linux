@@ -1,0 +1,2 @@
+# Optional key-only remote administration.
+openssh

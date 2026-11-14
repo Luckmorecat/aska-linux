@@ -19,7 +19,9 @@ read_admin() {
   else
     admin_exists=false
   fi
-  [[ ! -L $admin_home && ! -L $admin_home/.ssh && ! -L $admin_home/.ssh/authorized_keys ]] || die 'Refusing symlinked admin home or SSH files'
+  [[ ! -L $admin_home ]] || die 'Refusing symlinked admin home'
+  if ! has_step ssh; then return 0; fi
+  [[ ! -L $admin_home/.ssh && ! -L $admin_home/.ssh/authorized_keys ]] || die 'Refusing symlinked admin home or SSH files'
   if [[ -n $key_file ]]; then
     [[ -f $key_file && -r $key_file ]] || die 'Public SSH key file is not readable'
     local -a lines
@@ -39,7 +41,11 @@ read_admin() {
 }
 
 firewall_preflight() {
-  local service count4 count6 status
+  local service count4 count6 status expected=0 previous_source
+  if has_step ssh; then expected=1; fi
+  if ! has_step ssh && [[ -n ${SSH_CONNECTION:-} ]]; then
+    die 'Apply local-only security from a local console, not SSH'
+  fi
   [[ ! -e /var/lib/aska-security/pending ]] || die 'Finish or roll back the earlier VM firewall setup before using the reusable runner'
   for service in nftables firewalld; do
     if systemctl is-active --quiet "$service.service" || systemctl is-enabled --quiet "$service.service" 2>/dev/null; then
@@ -47,7 +53,13 @@ firewall_preflight() {
     fi
   done
   if [[ -f $state/ssh-source ]]; then
-    [[ $(cat "$state/ssh-source") == "$ssh_source" ]] || die 'Changing a managed firewall SSH source requires a reviewed migration'
+    previous_source=$(cat "$state/ssh-source")
+    if [[ $previous_source != "$ssh_source" ]]; then
+      # Adding the first SSH exception is opt-in. Changing/removing an existing
+      # remote access source remains a separate, reviewed migration.
+      [[ -z $previous_source ]] && has_step ssh || die 'Changing a managed firewall SSH source requires a reviewed migration'
+      expected=0
+    fi
   fi
   if command -v ufw >/dev/null; then
     status=$(ufw status) || die 'Cannot inspect UFW; repair the firewall or reboot into the installed kernel before applying'
@@ -58,8 +70,10 @@ firewall_preflight() {
       if [[ ! -f $state/ssh-source ]]; then
         [[ -f /var/lib/aska-security/ssh-source && $(cat /var/lib/aska-security/ssh-source) == "$ssh_source" ]] || die 'Existing unmanaged UFW policy; review it rather than overwriting it'
       fi
-      [[ $count4 == 1 && ${count6:-0} == 0 ]] || die 'Additional firewall rules need manual review'
-      ufw show added | grep -Fq "from $ssh_source to any port 22" || die 'Existing firewall rule differs from this preset'
+      [[ $count4 == "$expected" && ${count6:-0} == 0 ]] || die 'Additional firewall rules need manual review'
+      if ((expected)); then
+        ufw show added | grep -Fq "from $ssh_source to any port 22" || die 'Existing firewall rule differs from this preset'
+      fi
     fi
   fi
 }
@@ -69,18 +83,22 @@ root_preflight() {
   if [[ $mode == apply ]]; then
     [[ -d /usr/lib/modules/$(uname -r) ]] || die 'Running kernel modules are unavailable. Reboot into the installed kernel, then rerun preview and apply; no access policy changes were made'
   fi
-  [[ ! -L $state && ! -L /etc/sudoers.d && ! -L /etc/ssh/sshd_config.d ]] || die 'Refusing symlinked managed configuration directories'
+  [[ ! -L $state && ! -L /etc/sudoers.d ]] || die 'Refusing symlinked managed configuration directories'
   if [[ -f $state/admin ]]; then
     [[ $(cat "$state/admin") == "$admin_user" ]] || die 'Changing the managed admin requires a reviewed access migration'
   fi
   local service status config
-  for config in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do
-    [[ -f $config ]] || continue
-    if grep -Eiq '^[[:space:]]*Match[[:space:]]' "$config"; then
-      die "Custom SSH Match blocks require review before bootstrap: $config"
-    fi
-  done
+  if has_step ssh; then
+    [[ ! -L /etc/ssh && ! -L /etc/ssh/sshd_config.d ]] || die 'Refusing symlinked SSH configuration directories'
+    for config in /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf; do
+      [[ -f $config ]] || continue
+      if grep -Eiq '^[[:space:]]*Match[[:space:]]' "$config"; then
+        die "Custom SSH Match blocks require review before bootstrap: $config"
+      fi
+    done
+  fi
   for service in sshd ufw; do
+    if [[ $service == sshd ]] && ! has_step ssh; then continue; fi
     if [[ $service == ufw ]] && ! has_step firewall; then continue; fi
     status=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
     [[ $status != masked && $status != masked-runtime ]] || die "Unmask $service only after reviewing why it was masked"
@@ -93,7 +111,7 @@ root_preflight() {
     fi
   fi
   if command -v visudo >/dev/null; then visudo -cf /etc/sudoers; fi
-  if command -v sshd >/dev/null && compgen -G '/etc/ssh/ssh_host_*_key' >/dev/null; then
+  if has_step ssh && command -v sshd >/dev/null && compgen -G '/etc/ssh/ssh_host_*_key' >/dev/null; then
     local ports
     ports=$(sshd -T 2>/dev/null | awk 'tolower($1)=="port" {print $2}') || die 'Repair the existing sshd configuration before bootstrap'
     [[ $ports == 22 ]] || die 'This preset supports SSH on port 22; review a custom-port migration separately'
@@ -106,23 +124,26 @@ configure_admin() {
   if [[ $admin_exists == false ]]; then
     useradd --create-home --user-group --shell /bin/bash "$admin_user"
   fi
-  [[ ! -L $admin_home && ! -L $admin_home/.ssh && ! -L $admin_home/.ssh/authorized_keys ]] || die 'Refusing symlinked admin SSH files'
+  [[ ! -L $admin_home ]] || die 'Refusing symlinked admin home'
   [[ $(stat -c %U "$admin_home") == "$admin_user" ]] || die 'Admin home has an unexpected owner'
   chmod 0700 "$admin_home"
-  install -d -o "$admin_user" -g "$(id -gn "$admin_user")" -m 0700 "$admin_home/.ssh"
-  if [[ -n $key_file ]]; then
-    ssh-keygen -lf "$key_file" >/dev/null || die 'Invalid public key'
-    if [[ ! -f $admin_home/.ssh/authorized_keys ]] || ! grep -Fxq -- "$public_key" "$admin_home/.ssh/authorized_keys"; then
-      # Ensure a missing final newline in an existing file cannot join two keys.
-      printf '\n%s\n' "$public_key" >> "$admin_home/.ssh/authorized_keys"
+  if has_step ssh; then
+    [[ ! -L $admin_home/.ssh && ! -L $admin_home/.ssh/authorized_keys ]] || die 'Refusing symlinked admin SSH files'
+    install -d -o "$admin_user" -g "$(id -gn "$admin_user")" -m 0700 "$admin_home/.ssh"
+    if [[ -n $key_file ]]; then
+      ssh-keygen -lf "$key_file" >/dev/null || die 'Invalid public key'
+      if [[ ! -f $admin_home/.ssh/authorized_keys ]] || ! grep -Fxq -- "$public_key" "$admin_home/.ssh/authorized_keys"; then
+        # Ensure a missing final newline in an existing file cannot join two keys.
+        printf '\n%s\n' "$public_key" >> "$admin_home/.ssh/authorized_keys"
+      fi
     fi
+    chown "$admin_user:$(id -gn "$admin_user")" "$admin_home/.ssh/authorized_keys"
+    chmod 0600 "$admin_home/.ssh/authorized_keys"
   fi
-  chown "$admin_user:$(id -gn "$admin_user")" "$admin_home/.ssh/authorized_keys"
-  chmod 0600 "$admin_home/.ssh/authorized_keys"
   if [[ $(passwd -S "$admin_user" | awk '{print $2}') != P ]]; then
     passwd "$admin_user"
   fi
-  [[ $(passwd -S "$admin_user" | awk '{print $2}') == P ]] || die 'Admin needs a password before restricting SSH'
+  [[ $(passwd -S "$admin_user" | awk '{print $2}') == P ]] || die 'Admin needs a usable login and sudo password'
   install -d -m 0750 /etc/sudoers.d
   printf '%s ALL=(ALL:ALL) ALL\n' "$admin_user" > "/etc/sudoers.d/10-$admin_user"
   chmod 0440 "/etc/sudoers.d/10-$admin_user"
@@ -157,7 +178,9 @@ SSH
 }
 
 configure_firewall() {
-  ufw allow in proto tcp from "$ssh_source" to any port 22 comment 'Aska admin SSH'
+  if has_step ssh; then
+    ufw allow in proto tcp from "$ssh_source" to any port 22 comment 'Aska admin SSH'
+  fi
   sed -i 's/^IPV6=.*/IPV6=yes/' /etc/default/ufw
   ufw default deny incoming
   ufw default allow outgoing
@@ -192,12 +215,14 @@ verify_ssh_policy() {
 
 verify_access() {
   local sudo_policy
-  verify_ssh_policy
+  if has_step ssh; then verify_ssh_policy; fi
   [[ $(passwd -S "$admin_user" | awk '{print $2}') == P ]] || die 'Admin password is not usable'
-  ssh-keygen -lf "$admin_home/.ssh/authorized_keys" >/dev/null || die 'No valid admin public key'
   [[ $(stat -c '%U:%a' "$admin_home") == "$admin_user:700" ]] || die 'Admin home permissions differ'
-  [[ $(stat -c '%U:%a' "$admin_home/.ssh") == "$admin_user:700" ]] || die 'Admin SSH directory permissions differ'
-  [[ $(stat -c '%U:%a' "$admin_home/.ssh/authorized_keys") == "$admin_user:600" ]] || die 'Admin key permissions differ'
+  if has_step ssh; then
+    ssh-keygen -lf "$admin_home/.ssh/authorized_keys" >/dev/null || die 'No valid admin public key'
+    [[ $(stat -c '%U:%a' "$admin_home/.ssh") == "$admin_user:700" ]] || die 'Admin SSH directory permissions differ'
+    [[ $(stat -c '%U:%a' "$admin_home/.ssh/authorized_keys") == "$admin_user:600" ]] || die 'Admin key permissions differ'
+  fi
   [[ $(cat "/etc/sudoers.d/10-$admin_user") == "$admin_user ALL=(ALL:ALL) ALL" ]] || die 'Admin sudo rule differs'
   [[ $(stat -c %a "/etc/sudoers.d/10-$admin_user") == 440 ]] || die 'Admin sudo permissions differ'
   visudo -cf /etc/sudoers
@@ -206,16 +231,19 @@ verify_access() {
 }
 
 verify_firewall() {
-  local status tool
+  local status tool expected=0
+  if has_step ssh; then expected=1; fi
   status=$(ufw status verbose)
   printf '%s\n' "$status"
   grep -qx 'Status: active' <<< "$status" || die 'UFW is inactive'
   grep -qx 'IPV6=yes' /etc/default/ufw || die 'UFW IPv6 filtering is disabled'
   grep -qx 'DEFAULT_FORWARD_POLICY="DROP"' /etc/default/ufw || die 'Routed default differs'
   grep -Eq 'Default: deny \(incoming\), allow \(outgoing\), (deny|disabled) \(routed\)' <<< "$status" || die 'Firewall defaults differ'
-  [[ $(grep -c '^### tuple ###' /etc/ufw/user.rules || true) == 1 ]] || die 'Unexpected IPv4 user rules'
+  [[ $(grep -c '^### tuple ###' /etc/ufw/user.rules || true) == "$expected" ]] || die 'Unexpected IPv4 user rules'
   [[ $(grep -c '^### tuple ###' /etc/ufw/user6.rules || true) == 0 ]] || die 'Unexpected IPv6 user rules'
-  ufw show added | grep -Fq "from $ssh_source to any port 22" || die 'Admin SSH exception differs'
+  if has_step ssh; then
+    ufw show added | grep -Fq "from $ssh_source to any port 22" || die 'Admin SSH exception differs'
+  fi
   for tool in iptables ip6tables; do
     "$tool" -S INPUT | grep -qx -- '-P INPUT DROP'
     "$tool" -S FORWARD | grep -qx -- '-P FORWARD DROP'
@@ -229,8 +257,10 @@ verify_setup() {
   local package
   for package in "${packages[@]}"; do pacman -Q "$package"; done
   verify_access
-  systemctl is-enabled sshd.service
-  systemctl is-active sshd.service
+  if has_step ssh; then
+    systemctl is-enabled sshd.service
+    systemctl is-active sshd.service
+  fi
   if has_step firewall; then verify_firewall; fi
   if has_step guest-agent && [[ -e /dev/virtio-ports/org.qemu.guest_agent.0 ]]; then
     systemctl is-active qemu-guest-agent.service

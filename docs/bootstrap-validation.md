@@ -128,3 +128,7 @@ Machine-local logs and disposable test helpers are in
 packet filtering, and recovery from power loss during a pending transaction are
 outside this checkpoint. The timer remains transient; confirmation before reboot
 is required. Package upgrades are not rolled back.
+
+The later [basic desktop checkpoint](basic-validation.md) tests a blank-disk
+installation including the desktop and local-only access. When repeating this
+earlier SSH-based procedure with current source, select `--preset ssh` explicitly.

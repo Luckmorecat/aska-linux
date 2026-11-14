@@ -121,7 +121,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         result = self.resolve("desktop-hyprland", "security", "vm", "desktop-hyprland")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("presets=base desktop-hyprland security vm\n", result.stdout)
-        self.assertIn("steps=admin ssh desktop firewall guest-agent\n", result.stdout)
+        self.assertIn("steps=admin desktop firewall guest-agent\n", result.stdout)
         package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
         packages = package_line.removeprefix("packages=").split()
         self.assertEqual(packages.count("greetd"), 1)
@@ -133,7 +133,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
             ["--apply", "--plan"], ["--admin", "root"], ["--preset", "../base"],
             ["--ssh-from", "192.168.122.0/24"], ["--ssh-from", "256.1.2.3"],
             ["--ssh-from", "01.2.3.4"], ["--admin"], ["--password", "not-supported"],
-            ["--preset", "security"], ["--user", "root"], ["--user", "a/b"],
+            ["--preset", "security", "--preset", "ssh"], ["--user", "root"], ["--user", "a/b"],
             ["--user", "alex", "--admin", "other"], ["--user"],
             ["--preset", "accounts"], ["--worker-key", "unused.pub"], ["--hobby-key", "unused.pub"],
         ]

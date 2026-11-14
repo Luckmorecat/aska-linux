@@ -3,7 +3,6 @@
 set -euo pipefail
 [[ $EUID -eq 0 && $(cat /etc/aska-install-target) == aska-vm ]]
 [[ $(systemd-detect-virt --vm) == kvm ]]
-[[ -s /root/aska-admin.pub ]]
 primary_user=$(cat /etc/aska-install-user)
 [[ $primary_user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $primary_user != root ]]
 primary_home=/home/$primary_user
@@ -29,13 +28,16 @@ HOSTS
 
 useradd --create-home --user-group --shell /bin/bash "$primary_user"
 chmod 0700 "$primary_home"
-install -d -o "$primary_user" -g "$primary_user" -m 0700 "$primary_home/.ssh"
-install -o "$primary_user" -g "$primary_user" -m 0600 /root/aska-admin.pub "$primary_home/.ssh/authorized_keys"
+if [[ -s /root/aska-admin.pub ]]; then
+  install -d -o "$primary_user" -g "$primary_user" -m 0700 "$primary_home/.ssh"
+  install -o "$primary_user" -g "$primary_user" -m 0600 /root/aska-admin.pub "$primary_home/.ssh/authorized_keys"
+fi
 printf '%s ALL=(ALL:ALL) ALL\n' "$primary_user" > "/etc/sudoers.d/10-$primary_user"
 chmod 0440 "/etc/sudoers.d/10-$primary_user"
 visudo -cf /etc/sudoers
 passwd -l root
 
+if [[ -s /root/aska-admin.pub ]]; then
 install -d /etc/ssh/sshd_config.d
 cat > /etc/ssh/sshd_config.d/00-aska-base.conf <<SSH
 PermitRootLogin no
@@ -46,7 +48,10 @@ AllowUsers $primary_user
 SSH
 ssh-keygen -A
 sshd -t
-systemctl enable NetworkManager.service sshd.service systemd-timesyncd.service
+systemctl enable sshd.service
+rm /root/aska-admin.pub
+fi
+systemctl enable NetworkManager.service systemd-timesyncd.service
 # The optional VM preset supplies qemu-guest-agent. Its packaged udev rule starts
 # the static service when the hypervisor's virtio channel is available.
 
@@ -68,5 +73,4 @@ options root=UUID=$root_uuid rw rootflags=subvol=@ console=tty0 console=ttyS0,11
 ENTRY
 [[ -s /boot/vmlinuz-linux && -s /boot/initramfs-linux.img && -s /boot/EFI/BOOT/BOOTX64.EFI ]]
 printf 'base-configured\n' > /etc/aska-base-status
-rm /root/aska-admin.pub
 printf 'Base configured. Set the password with: passwd %s (inside the chroot), before rebooting.\n' "$primary_user"

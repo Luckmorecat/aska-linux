@@ -1,4 +1,3 @@
-# Installed-system administration and key-only SSH access.
+# Installed-system administration; remote access is opt-in.
 packages bootstrap.txt
 step admin
-step ssh

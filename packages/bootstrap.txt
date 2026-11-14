@@ -3,5 +3,4 @@
 git
 # Git already depends on Perl; declare the watchdog's monotonic-clock runtime.
 perl
-openssh
 sudo

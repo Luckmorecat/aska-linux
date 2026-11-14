@@ -7,17 +7,19 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
-                  [--preset base|vm|security|desktop-hyprland]... [--user NAME]
+                  [--preset base|ssh|vm|security|desktop-hyprland]... [--user NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
 
 Default: read-only plan, base preset, one sudo user named admin.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
-Optional presets include base automatically. security requires --ssh-from.
+Optional presets include base automatically. SSH requires --preset ssh.
+security + ssh requires --ssh-from; security alone opens no inbound ports.
 Use root/sudo for apply, confirm, verify, and rollback. Apply retains pacman's
 transaction confirmation and prompts interactively if admin needs a password.
-After apply: test a NEW admin SSH login and sudo, then repeat the same preset,
+After apply: test a NEW local password login (or SSH when selected) and sudo,
+then repeat the same preset,
 admin and SSH-source arguments with --confirm within 10 minutes, before reboot.
 No passwords are accepted as command-line options or saved by the runner.
 USAGE
@@ -41,7 +43,7 @@ while (($#)); do
   case $1 in
     --help|-h) usage; exit 0 ;;
     --list-presets)
-      printf 'base      Admin, sudo, key-only SSH, and management packages\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; requires an IPv4 SSH source address\n'
+      printf 'base      Primary user, sudo, and management packages\nssh       Base plus key-only SSH access\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; no inbound exceptions unless ssh is selected\n'
       printf 'desktop-hyprland  Base plus Hyprland, greetd/tuigreet password login and desktop tools\n'
       exit 0 ;;
     --plan|--apply|--confirm|--verify|--rollback)
@@ -79,8 +81,16 @@ fi
 if [[ -n $ssh_source ]]; then validate_ipv4 "$ssh_source" || die 'Supply one IPv4 SSH client address without a subnet mask'; fi
 ((${#requested_presets[@]})) || requested_presets=(base)
 for preset in "${requested_presets[@]}"; do load_preset "$preset"; done
-has_step admin && has_step ssh || die 'Presets must include the base admin and SSH steps'
-if has_step firewall; then [[ -n $ssh_source ]] || die 'security requires --ssh-from IPV4'; fi
+has_step admin || die 'Presets must include the base admin step'
+if ! has_step ssh; then
+  [[ -z $key_file && -z $ssh_source ]] || die 'SSH options require --preset ssh'
+fi
+if has_step firewall && has_step ssh; then
+  [[ -n $ssh_source ]] || die 'security with ssh requires --ssh-from IPV4'
+fi
+if [[ -n $ssh_source ]] && ! has_step firewall; then
+  die '--ssh-from requires --preset security'
+fi
 if has_step guest-agent; then
   case $(systemd-detect-virt --vm 2>/dev/null || true) in kvm|qemu) ;; *) die 'The vm preset requires QEMU/KVM';; esac
 fi
@@ -101,16 +111,20 @@ if [[ $mode == plan || $mode == apply ]]; then
   done
   printf '\nActions:\n'
   printf '  - Upgrade/install selected official packages with pacman -Syu --needed.\n'
-  printf '  - Create or reuse %s; private home, public SSH key, password-protected sudo.\n' "$admin_user"
-  if [[ -n $key_file ]]; then
-    printf '  - Add public key from %s; retain existing authorized keys.\n' "$key_file"
+  printf '  - Create or reuse %s; private home and password-protected sudo.\n' "$admin_user"
+  if has_step ssh; then
+    if [[ -n $key_file ]]; then
+      printf '  - Add public key from %s; retain existing authorized keys.\n' "$key_file"
+    else
+      printf '  - Retain existing admin authorized_keys.\n'
+    fi
+    printf '  - Enable SSH on port 22; only %s may log in, using public keys.\n' "$admin_user"
   else
-    printf '  - Retain existing admin authorized_keys.\n'
+    printf '  - Leave SSH packages, keys, configuration and services unmanaged.\n'
   fi
-  printf '  - Enable SSH on port 22; only %s may log in, using public keys.\n' "$admin_user"
   if has_step firewall; then
     printf '  - Enable UFW IPv4/IPv6: deny incoming/routed, allow outgoing.\n'
-    printf '  - Allow incoming TCP/22 from %s only.\n' "$ssh_source"
+    if has_step ssh; then printf '  - Allow incoming TCP/22 from %s only.\n' "$ssh_source"; fi
   fi
   if has_step guest-agent; then printf '  - Install the QEMU agent; start it if its virtio channel exists.\n'; fi
   if has_step desktop; then
@@ -122,7 +136,7 @@ if [[ $mode == plan || $mode == apply ]]; then
   printf '  - Lock the root password only after explicit access confirmation.\n'
   printf '  - Leave other users, homes, passwords, and sudo grants untouched.\n'
   if [[ -f $state/accounts ]]; then
-    printf '  - Retire the earlier accounts-preset marker on confirmation; SSH will allow only %s.\n' "$admin_user"
+    printf '  - Retire the earlier accounts-preset marker on confirmation.\n'
   fi
   printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'
   printf 'Package upgrades/dependencies are resolved at apply; this preview is not a version lock.\n'
@@ -180,5 +194,9 @@ done
 verify_setup
 trap - EXIT
 printf '\nApply completed. Backup: %s\n' "$transaction"
-printf 'Within 10 minutes, test a NEW SSH login as %s and password-protected sudo.\n' "$admin_user"
+if has_step ssh; then
+  printf 'Within 10 minutes, test a NEW SSH login as %s and password-protected sudo.\n' "$admin_user"
+else
+  printf 'Within 10 minutes, test a NEW local password login as %s and password-protected sudo.\n' "$admin_user"
+fi
 printf 'Then repeat the same preset/admin/source arguments with --confirm BEFORE rebooting.\n'

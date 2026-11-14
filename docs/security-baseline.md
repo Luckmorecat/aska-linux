@@ -1,3 +1,8 @@
+> This guide records the SSH-enabled playground policy. For a local desktop,
+> use `--preset security` without SSH options: it opens no inbound ports.
+> Remote commands using `setup.sh` now also require `--preset ssh`.
+> The legacy `setup-security.sh` wrapper selects both. See [bootstrap](bootstrap.md).
+
 # Security baseline
 
 The reusable `security` preset adds UFW to a booted Arch system and includes the
@@ -54,8 +59,8 @@ First confirm your client address with `printf '%s\n' "$SSH_CONNECTION"`.
 
 ```sh
 cd ~/aska-linux
-./setup.sh --preset security --plan --ssh-from 192.168.122.1
-sudo ./setup.sh --preset security --apply --ssh-from 192.168.122.1
+./setup.sh --preset security --preset ssh --plan --ssh-from 192.168.122.1
+sudo ./setup.sh --preset security --preset ssh --apply --ssh-from 192.168.122.1
 ```
 
 The plan is read-only. Apply backs up managed SSH/sudo/UFW settings under
@@ -71,7 +76,7 @@ In the fresh connection, inspect and confirm before the timer expires:
 
 ```sh
 cd ~/aska-linux
-sudo ./setup.sh --preset security --confirm --ssh-from 192.168.122.1
+sudo ./setup.sh --preset security --preset ssh --confirm --ssh-from 192.168.122.1
 ```
 
 Confirm checks firewall state and existing SSH/sudo settings, then cancels the
@@ -84,7 +89,7 @@ Record `cat /proc/sys/kernel/random/boot_id`, reboot using guest admin sudo,
 and reconnect. Check the boot ID changed, then run:
 
 ```sh
-sudo ./setup.sh --preset security --verify --ssh-from 192.168.122.1
+sudo ./setup.sh --preset security --preset ssh --verify --ssh-from 192.168.122.1
 ```
 
 Verify checks active/enabled UFW, incoming/outgoing/routed defaults, the expected

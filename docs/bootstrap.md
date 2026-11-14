@@ -17,7 +17,8 @@ the source through Git, install Git first using a full Arch upgrade; transferrin
 the source files directly does not require Git beforehand. The bootstrap
 installs Git for subsequent maintenance.
 
-Bring the **public** SSH key for the future administrator, for example at
+For optional remote access, select `--preset ssh` and bring the **public** SSH
+key for the future administrator, for example at
 `/root/alex.pub`. Keep its private key on the client. Supported inputs are one
 plain Ed25519, RSA, or ECDSA public key, without authorized_keys options.
 
@@ -27,15 +28,18 @@ maintenance account is not required. `--admin` remains a compatibility alias.
 The runner creates or reuses only this one user and does not manage additional
 users, their groups, or their sudo grants. Existing accounts must have
 `/home/NAME` and a login shell. Existing authorized keys are retained; a supplied key is added once.
-Without `--ssh-key`, an existing administrator must already have readable,
-valid authorized keys.
+When `ssh` is selected without `--ssh-key`, the existing administrator must
+already have readable, valid authorized keys. Local setup neither needs nor
+touches SSH keys, configuration, or services. An existing SSH server is not
+disabled by omitting the preset.
 
 ## Available presets
 
 | Preset | Dependencies | What it applies |
 | --- | --- | --- |
-| `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private primary-user home; SSH key; password-protected sudo; key-only primary-user SSH on port 22 |
-| `security` | `base` | UFW IPv4/IPv6 filtering and a single IPv4 source exception for SSH |
+| `base` (default) | None | Git and its Perl runtime, sudo; private primary-user home and password-protected sudo |
+| `ssh` | `base` | OpenSSH, public key, key-only primary-user SSH on port 22; no root SSH |
+| `security` | `base` | UFW IPv4/IPv6 filtering, no inbound exceptions; with `ssh`, requires `--ssh-from IPV4` for one SSH exception |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
 | `desktop-hyprland` | `base` | Hyprland, greetd/tuigreet password login, starter configuration, audio, portals, locking, and graphical authentication |
 
@@ -51,6 +55,24 @@ Development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply
 
+For a local desktop, use a text console such as **Ctrl+Alt+F2**. The first
+desktop apply refuses tty1 because starting greetd takes over that console.
+Choose your username, then run:
+
+```sh
+cd /opt/aska-linux
+./setup.sh --user alex --preset security --preset desktop-hyprland --plan
+sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --apply
+```
+
+Add `--preset vm` on QEMU/KVM. No SSH key or source address is required.
+After apply, make a fresh local password login on another console or at the
+greeter, run `sudo -k` then `sudo -v`, and repeat the same selections with
+`--confirm` within ten minutes. Confirm before rebooting; run `--verify` after
+reboot. Keep the original console open until this succeeds.
+
+The following examples instead select **remote administration** explicitly.
+
 These examples are run on the **new target machine**, from a root console or
 through a working administrative account. `192.168.122.1` is only the playground
 host's address; replace it with the trusted SSH client's address on your network.
@@ -60,7 +82,7 @@ supported by this first version.
 
 ```sh
 cd /opt/aska-linux
-./setup.sh --user alex --preset security --ssh-key /root/alex.pub \
+./setup.sh --user alex --preset security --preset ssh --ssh-key /root/alex.pub \
   --ssh-from 192.168.122.1 --plan
 ```
 
@@ -75,7 +97,7 @@ After reviewing the preview, run the same selections with `--apply` as root,
 or use sudo when operating as an existing administrator:
 
 ```sh
-./setup.sh --user alex --preset security --ssh-key /root/alex.pub \
+./setup.sh --user alex --preset security --preset ssh --ssh-key /root/alex.pub \
   --ssh-from 192.168.122.1 --apply
 ```
 
@@ -94,8 +116,9 @@ access transaction to confirm; it is different from an apply that completed
 and armed the confirmation timer below.
 
 Apply backs up managed configuration and arms a 10-minute rollback before
-changing administrative access. It configures sudo and a valid admin key before
-restricting SSH. Root SSH is disabled by the managed policy, while the root
+changing administrative access. It configures sudo and, when SSH is selected,
+a valid admin key before
+restricting SSH. The SSH preset disables root SSH, while the root
 password is left in its existing state until access is confirmed. Existing
 unrelated sudo rules and group memberships are preserved; NOPASSWD grants for
 the selected administrator cause verification to fail instead of silently
@@ -108,13 +131,14 @@ clock; keep the machine awake during confirmation. Reboot discards the timer.
 
 ## Confirm access before reboot
 
-From a separate client connection, log in using the selected admin and the
+For local setup, use the fresh console login described above. For SSH setup,
+from a separate client connection, log in using the selected admin and the
 matching private SSH key. Disable connection multiplexing for this test so an
 old connection cannot hide a broken new login. Run `sudo -v` with the admin
 password, then confirm using the same preset/user/source arguments:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --user alex --preset security \
+sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
   --ssh-from 192.168.122.1 --confirm
 ```
 
@@ -128,12 +152,12 @@ it cannot prove possession of the private key by itself.
 does not survive reboot. Once confirmed, reboot, reconnect, and verify:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --user alex --preset security \
+sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
   --ssh-from 192.168.122.1 --verify
 ```
 
 The runner never reboots automatically. Verification checks selected packages,
-effective root/admin SSH restrictions, key and sudo permissions, enabled/active
+sudo permissions, optional SSH restrictions/key permissions, enabled/active
 services, and selected firewall/agent state. Independently review
 `systemctl --failed` and test networking on the target hardware.
 
@@ -171,7 +195,14 @@ Reapplying presets is additive: installed packages are not reinstalled when
 current, keys/rules are not duplicated, and unrelated packages are not removed.
 Leaving a preset off a later command does not uninstall it or disable its service.
 Each apply still requires fresh access confirmation. Changing a previously
-confirmed administrator or firewall source requires a reviewed migration.
+confirmed administrator or existing nonempty firewall source requires a reviewed
+migration. Adding `ssh` and its first source exception to a confirmed local-only
+security setup is supported; repeat all desired presets and confirm a new SSH
+login. Removing `ssh` does not disable an existing server, and dropping its
+managed firewall exception is refused rather than risking remote lockout.
+Local-only security should be applied from a local console; a detected SSH
+session is refused. This check is a safeguard, not proof of console access if
+sudo or another wrapper strips the SSH environment.
 
 Existing unmanaged UFW rules, enabled/active competing firewall services, masked
 managed services, custom SSH Match blocks, and conflicting effective SSH options block application or
@@ -223,7 +254,7 @@ failure recovery, conflict refusal, and the expanded automated regression suite.
 
 The fixed-role `accounts` preset and its role-key options have been removed.
 Use the same previously confirmed primary user with `--user NAME`, and select
-only `base`, `security`, and/or `vm`. A new apply replaces the managed SSH
+`ssh` alongside your other desired presets. A new apply replaces the managed SSH
 allowlist with that primary user only. The preview reports this policy change.
 Confirm from a fresh primary-user SSH connection after testing sudo. Confirmation
 retires the old accounts marker; rollback before confirmation restores the old
@@ -231,6 +262,10 @@ SSH policy and leaves that marker intact.
 
 Existing extra users, homes, passwords, groups, keys, and unrelated sudo rules
 are preserved. The bootstrap neither deletes them nor enforces a global limit
-on user/admin counts. Future users are managed manually. The existing base
-preset still enables SSH and requires a public key; separating local-only setup
-from SSH is outside this account refactor.
+on user/admin counts. Future users are managed manually. SSH is now opt-in.
+Older remote commands need `--preset ssh`; the legacy
+`scripts/guest/setup-security.sh` wrapper still selects both security and SSH.
+Do not omit `ssh` as a way to remove access.
+
+See [maintenance and recovery](maintenance-recovery.md) for day-to-day operation
+and [the basic desktop checkpoint](basic-validation.md) for fresh-install evidence.

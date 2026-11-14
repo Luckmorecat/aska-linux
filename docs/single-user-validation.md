@@ -9,7 +9,7 @@ from the current tree. Additional users are managed manually.
 `--admin NAME` remains an alias, and ambiguous duplicate selections are refused.
 The live-ISO installer accepts `--user NAME`, stages it in
 `/etc/aska-install-user`, and uses it for the home, SSH key, and sudo rule during
-chroot configuration. The existing base preset still enables key-only SSH;
+chroot configuration. At that checkpoint, the base preset still enabled key-only SSH;
 this checkpoint does not split SSH into a separate optional preset.
 
 ## Validation procedure
@@ -71,3 +71,6 @@ disposable source at `/opt/aska-single-user`. Disk images, keys, passwords, and
 raw logs are not committed. The full live-ISO disk installation was not repeated
 for this refactor; its changed scripts received syntax checks. Physical hardware
 and desktop/login integration remain later validation steps.
+
+The later [basic desktop checkpoint](basic-validation.md) separates SSH into an
+optional preset. The evidence above records the earlier account refactor.

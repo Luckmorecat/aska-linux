@@ -4,6 +4,5 @@ linux
 btrfs-progs
 dosfstools
 networkmanager
-openssh
 sudo
 nano

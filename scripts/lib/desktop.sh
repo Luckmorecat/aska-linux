@@ -30,7 +30,12 @@ RULES
 }
 
 desktop_preflight() {
-  local file parent service status target
+  local file parent service status target console
+  # sudo may allocate a PTY; SUDO_TTY retains the calling login console.
+  console=${SUDO_TTY:-$(tty 2>/dev/null || true)}
+  if [[ $mode == apply && $console == /dev/tty1 ]] && ! systemctl is-active --quiet greetd.service; then
+    die 'Use a separate console (Ctrl+Alt+F2) for the first desktop apply; greetd takes over tty1'
+  fi
   # System files must never traverse a symlink supplied by another user.
   while IFS= read -r file; do
     parent=/$file
