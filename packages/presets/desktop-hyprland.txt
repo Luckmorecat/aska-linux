@@ -21,6 +21,7 @@ wl-clipboard
 grim
 polkit
 ttf-dejavu
+otf-font-awesome
 noto-fonts
 mesa
 xorg-xwayland

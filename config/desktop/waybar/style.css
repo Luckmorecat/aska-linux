@@ -1,5 +1,153 @@
-* { font-family: "DejaVu Sans"; font-size: 13px; }
-window#waybar { background: #18202b; color: #dce6ef; }
-#workspaces button { color: #dce6ef; padding: 0 8px; }
-#workspaces button.active { background: #34506b; }
-#clock, #pulseaudio, #network, #custom-lock, #custom-logout { padding: 0 12px; }
+/* Lucid-inspired islands, using Aska's own fixed palette. */
+@define-color surface #202630;
+@define-color surface_high #303b4c;
+@define-color outline #3a4556;
+@define-color foreground #e2e7ef;
+@define-color muted #aab5c8;
+@define-color accent #b8c8f0;
+@define-color on_accent #1b2538;
+@define-color warning #f0cf98;
+@define-color error #ffb4ab;
+
+* {
+  font-family: "DejaVu Sans", "Font Awesome 7 Free", "Font Awesome 6 Free", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  min-height: 0;
+}
+
+window#waybar {
+  background: transparent;
+  color: @foreground;
+}
+
+#workspaces,
+#mpris,
+#tray,
+#datetime,
+#status,
+#session {
+  background: @surface;
+  border: 1px solid @outline;
+  border-radius: 16px;
+  min-height: 26px;
+}
+
+#workspaces {
+  padding: 0 4px;
+}
+
+#workspaces button {
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  box-shadow: none;
+  color: @muted;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 12px;
+  margin: 3px 1px;
+  padding: 0 2px;
+  text-shadow: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+#workspaces button.empty {
+  color: alpha(@muted, 0.75);
+}
+
+#workspaces button.active {
+  background: @accent;
+  color: @on_accent;
+  padding: 0 6px;
+}
+
+#workspaces button.urgent {
+  background: @error;
+  color: @on_accent;
+}
+
+#workspaces button:hover {
+  background: @surface_high;
+  color: @foreground;
+}
+
+#workspaces button.active:hover {
+  background: @accent;
+  color: @on_accent;
+}
+
+#mpris {
+  color: @accent;
+  padding: 0 9px;
+}
+
+#mpris.paused {
+  color: @muted;
+}
+
+#datetime,
+#status,
+#session {
+  padding: 0 3px;
+}
+
+#clock.date {
+  color: @muted;
+  padding: 0 8px 0 6px;
+}
+
+#clock.time {
+  background: @accent;
+  border-radius: 12px;
+  color: @on_accent;
+  font-weight: 700;
+  margin: 3px 0;
+  padding: 0 8px;
+}
+
+#tray {
+  padding: 0 8px;
+}
+
+#network,
+#pulseaudio,
+#battery,
+#custom-lock,
+#custom-logout {
+  border-radius: 12px;
+  margin: 3px 0;
+  padding: 0 7px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+#pulseaudio:hover,
+#custom-lock:hover,
+#custom-logout:hover {
+  background: @surface_high;
+}
+
+#network.disconnected,
+#pulseaudio.muted {
+  color: @muted;
+}
+
+#battery.warning:not(.charging):not(.plugged) {
+  color: @warning;
+}
+
+#battery.critical:not(.charging):not(.plugged),
+#custom-logout:hover {
+  color: @error;
+}
+
+tooltip {
+  background: @surface;
+  border: 1px solid @outline;
+  border-radius: 12px;
+}
+
+tooltip label {
+  color: @foreground;
+  padding: 6px;
+}

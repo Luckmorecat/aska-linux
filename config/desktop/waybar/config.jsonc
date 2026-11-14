@@ -1,13 +1,83 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 30,
-  "modules-left": ["hyprland/workspaces"],
-  "modules-center": ["clock"],
-  "modules-right": ["pulseaudio", "network", "custom/lock", "custom/logout"],
-  "clock": { "format": "{:%a %d %b  %H:%M}" },
-  "pulseaudio": { "format": "Volume {volume}%", "format-muted": "Muted" },
-  "network": { "format-ethernet": "{ifname}", "format-wifi": "{essid}", "format-disconnected": "Offline" },
-  "custom/lock": { "format": "Lock", "on-click": "hyprlock", "tooltip": false },
-  "custom/logout": { "format": "Logout", "on-click": "hyprctl dispatch 'hl.dsp.exit()'", "tooltip": false }
+  "height": 28,
+  "margin-top": 10,
+  "margin-left": 12,
+  "margin-right": 12,
+  "spacing": 6,
+  "modules-left": ["hyprland/workspaces", "mpris"],
+  "modules-center": ["group/datetime"],
+  "modules-right": ["tray", "group/status", "group/session"],
+  "hyprland/workspaces": {
+    "format": "{name}",
+    "persistent-workspaces": { "*": 5 },
+    "sort-by": "number"
+  },
+  "mpris": {
+    "format": "{status_icon}  {dynamic}",
+    "format-paused": "{status_icon}  {dynamic}",
+    "status-icons": { "playing": "", "paused": "", "stopped": "" },
+    "dynamic-order": ["title", "artist"],
+    "dynamic-len": 22,
+    "title-len": 22,
+    "artist-len": 12,
+    "max-length": 26,
+    "tooltip-format": "{title}\n{artist}\nClick: play/pause · Right-click: next · Middle-click: previous"
+  },
+  "group/datetime": {
+    "orientation": "horizontal",
+    "modules": ["clock#date", "clock#time"]
+  },
+  "clock#date": {
+    "format": "{:%a, %d %b}",
+    "tooltip-format": "{:%A, %d %B %Y}"
+  },
+  "clock#time": {
+    "format": "{:%H:%M}",
+    "tooltip": false
+  },
+  "tray": { "icon-size": 14, "spacing": 7 },
+  "group/status": {
+    "orientation": "horizontal",
+    "modules": ["network", "pulseaudio", "battery"]
+  },
+  "network": {
+    "format-ethernet": "",
+    "format-wifi": "",
+    "format-disconnected": "",
+    "tooltip-format-ethernet": "Wired · {ifname}\n{ipaddr}",
+    "tooltip-format-wifi": "{essid} · {signalStrength}%\n{ipaddr}",
+    "tooltip-format-disconnected": "Network disconnected"
+  },
+  "pulseaudio": {
+    "format": "{icon}  {volume}%",
+    "format-muted": "",
+    "format-icons": { "default": ["", "", ""] },
+    "scroll-step": 5,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "tooltip-format": "{desc}\nClick: mute · Scroll: volume"
+  },
+  "battery": {
+    "format": "{icon}  {capacity}%",
+    "format-charging": "  {capacity}%",
+    "format-plugged": "  {capacity}%",
+    "format-icons": ["", "", "", "", ""],
+    "states": { "warning": 25, "critical": 10 },
+    "tooltip-format": "{capacity}% · {timeTo}"
+  },
+  "group/session": {
+    "orientation": "horizontal",
+    "modules": ["custom/lock", "custom/logout"]
+  },
+  "custom/lock": {
+    "format": "",
+    "on-click": "hyprlock",
+    "tooltip-format": "Lock screen"
+  },
+  "custom/logout": {
+    "format": "",
+    "on-click": "hyprctl dispatch 'hl.dsp.exit()'",
+    "tooltip-format": "Log out · Closes the desktop session"
+  }
 }

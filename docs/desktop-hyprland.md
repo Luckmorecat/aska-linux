@@ -99,7 +99,16 @@ its native systemd graphical-session integration; UWSM is not required.
 | Super + L | Lock with Hyprlock |
 | Super + Shift + E | Log out and return to tuigreet |
 
-Super is usually the Windows key. The bar also provides Lock and Logout.
+Super is usually the Windows key. The Waybar starter uses compact, 28-pixel-high
+floating groups inspired by [Lucid](https://github.com/Sn3akyy1/lucid): five
+persistent numbered workspace buttons on each display (higher workspaces appear
+when used), a media pill when a player is available, an accented clock, a tray,
+network/audio/battery status, and Lock and Logout icons. Battery status appears
+on machines with a battery. Click the media pill to play/pause, right-click for the next track,
+or middle-click for the previous track. Click volume to mute and scroll it to
+adjust volume. Hover status icons for details. The icon font is supplied by
+`otf-font-awesome`.
+
 Logout closes the desktop session; save your work first. The initial keyboard
 layout is US. Change `input.kb_layout` in your personal Hyprland configuration
 for another layout. The console login layout is configured separately by Arch.
