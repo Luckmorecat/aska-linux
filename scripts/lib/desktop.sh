@@ -89,7 +89,7 @@ configure_desktop() {
     relative=${file#"$project_dir/config/desktop/"}
     install -D -m 0644 "$file" "/etc/aska/desktop/$relative"
   done < <(find "$project_dir/config/desktop" -type f -print0)
-  install -m 0755 "$project_dir/scripts/guest/aska-hyprland" /usr/local/bin/aska-hyprland
+  install -m 0755 "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland
   desktop_greetd_config > /etc/greetd/config.toml
   chown root:root /etc/greetd/config.toml
   chmod 0644 /etc/greetd/config.toml
@@ -105,7 +105,7 @@ configure_desktop() {
 verify_desktop() {
   cmp -s <(desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
   cmp -s <(desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
-  cmp -s "$project_dir/scripts/guest/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'
+  cmp -s "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'
   local file relative expected_mode
   while IFS= read -r file; do
     expected_mode=644

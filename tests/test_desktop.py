@@ -19,7 +19,7 @@ class DesktopSeedTests(unittest.TestCase):
         launcher = self.bin / 'start-hyprland'
         launcher.write_text('#!/bin/sh\nprintf "session-started\\n"\n')
         launcher.chmod(0o755)
-        source = (PROJECT / 'scripts/guest/aska-hyprland').read_text()
+        source = (PROJECT / 'scripts/session/aska-hyprland').read_text()
         source = source.replace('defaults=/etc/aska/desktop', 'defaults="$TEST_DEFAULTS"')
         self.script = self.root / 'session'
         self.script.write_text(source)

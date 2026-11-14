@@ -39,7 +39,7 @@ proving that the flow does not depend on the default name `admin`.
 
 ## Maintenance and recovery drills
 
-The procedures are described in [maintenance and recovery](maintenance-recovery.md).
+The procedures are described in [maintenance and recovery](../../docs/maintenance-recovery.md).
 
 | Drill | Result |
 | --- | --- |

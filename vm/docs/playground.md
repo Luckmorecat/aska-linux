@@ -69,7 +69,7 @@ Once storage, libvirt, and the verified ISO are ready, create the VM from the
 repository root in a host terminal:
 
 ```sh
-sudo bash scripts/create-playground.sh /mnt/aska-playground \
+sudo bash vm/create-playground.sh /mnt/aska-playground \
   /mnt/aska-playground/aska-linux/archlinux-2026.11.01-x86_64.iso
 virt-manager --connect qemu:///system --show-domain-console aska-playground
 ```
@@ -161,7 +161,7 @@ terminal. The local SPICE console can be accessed without host administration.
 
 The VM now boots to greetd/tuigreet password login. The optional
 `desktop-hyprland` preset supplies the desktop; see the
-[desktop guide](desktop-hyprland.md) and [validation record](desktop-validation.md).
+[desktop guide](../../docs/desktop-hyprland.md) and [validation record](desktop-validation.md).
 The primary account remains `admin`. There is no automatic login.
 
 Graphics now use `virtio-vga-gl` with 3D acceleration and an EGL headless

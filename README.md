@@ -69,22 +69,22 @@ virt-manager. Store its virtual disk as a file on the external SSD.
 | Networking | libvirt NAT |
 | Host storage | Dedicated filesystem on the external SSD |
 
-Follow [the playground setup and current status](docs/playground.md). The SSD
+Follow [the playground setup and current status](vm/docs/playground.md). The SSD
 hosts VM files; the guest receives a virtual disk. The first guest installation
-uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](docs/arch-base.md).
+uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](vm/docs/arch-base.md).
 
 The Arch base is installed and verified: it cold-boots from its virtual disk,
 with working networking, admin SSH/sudo, and no failed systemd units. The
-[guest security baseline](docs/security-baseline.md) is also applied: UFW persists
+[guest security baseline](vm/docs/security-baseline.md) is also applied: UFW persists
 after reboot and permits SSH from the host. The configurable primary user has
 a private home and password-protected sudo. The Hyprland desktop with
 greetd/tuigreet password login is implemented; see
-[desktop checkpoint validation](docs/desktop-validation.md).
+[desktop checkpoint validation](vm/docs/desktop-validation.md).
 
-See the [bootstrap validation record](docs/bootstrap-validation.md) for the
+See the [bootstrap validation record](vm/docs/bootstrap-validation.md) for the
 checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
 
-The [basic desktop checkpoint](docs/basic-validation.md) verifies a complete
+The [basic desktop checkpoint](vm/docs/basic-validation.md) verifies a complete
 blank-disk VM installation with local password access, optional SSH, and tested
 console/file/VM recovery. The base is ready for independent use within that
 VM-tested scope; physical hardware remains a separate milestone.
@@ -109,32 +109,43 @@ are proposals to evaluate when their milestones arrive.
 
 ## Repository
 
-- `docs/playground.md` — first milestone, setup procedure, and validation.
-- `docs/arch-base.md` — staged Arch installation, guest layout, and access.
+- `vm/docs/playground.md` — first milestone, setup procedure, and validation.
+- `vm/docs/arch-base.md` — staged Arch installation, guest layout, and access.
 - `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
   rollback, preset format, and tested limitations.
-- `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
+- `vm/docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
-- `docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
+- `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
-- `docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
-- `docs/single-user-validation.md` — configurable-user and migration checks.
-- `docs/security-baseline.md` — guest firewall policy, safe application, and
+- `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
+- `vm/docs/single-user-validation.md` — configurable-user and migration checks.
+- `vm/docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.
 - `docs/reference/aska_linux_handoff.md` — original design context, retained as
   a historical reference. Its proposals are not completed implementation.
-- `scripts/inspect-host.sh` — read-only host and storage checks.
-- `scripts/create-playground.sh` — creates the installer VM on prepared external
+- `vm/inspect-host.sh` — read-only host and storage checks.
+- `vm/create-playground.sh` — creates the installer VM on prepared external
   storage; requires an already verified Arch ISO.
 - `packages/arch-base.txt` — common base packages, without VM integration.
 - `setup.sh`, `presets/`, and `scripts/lib/` — reusable installed-system runner
   and its data-only package/configuration selections.
 - `packages/bootstrap.txt` — management packages for an already booted Arch system.
 - `packages/presets/vm.txt` — optional QEMU guest agent; select explicitly with
-  `scripts/guest/install-base.sh --preset vm` during a new VM installation.
-- `packages/security.txt` and `scripts/guest/setup-security.sh` — UFW installation,
+  `vm/install/install-base.sh --preset vm` during a new VM installation.
+- `packages/security.txt` and `scripts/setup-security.sh` — UFW installation,
   and a compatibility wrapper for the reusable security preset.
-- `scripts/guest/` — guest partitioning, installation, and configuration steps.
+- `vm/install/` — partitioning, Arch installation, and boot configuration
+  for the specific KVM playground disk layout; run inside the installer VM.
+- `scripts/session/` — desktop session launchers used on the installed system.
+
+The top-level `vm/` directory contains playground tooling: its host helpers
+inspect virtualization support and create the VM, while `vm/install/` runs
+inside the installer VM. `vm/docs/` contains playground guides and VM validation
+records; `docs/` contains shared setup, desktop, and maintenance guides.
+The `scripts/` directory contains shared machine setup and session code.
+`setup.sh`, `scripts/lib/`, and `scripts/session/` serve the installed system on
+VMs or physical hardware. A physical-hardware installer is not implemented yet;
+install Arch separately before using `setup.sh` there.
 
 Add package manifests, system configuration, and dotfiles as each layer is
 implemented and verified. Keep disk images, installer ISOs, credentials, and

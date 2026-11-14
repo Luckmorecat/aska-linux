@@ -246,7 +246,7 @@ physical-machine installation remains untested.
 
 Local evidence is excluded from Git in `.local/bootstrap-*.txt`.
 
-The [14 November checkpoint and repeatable validation procedure](bootstrap-validation.md)
+The [14 November checkpoint and repeatable validation procedure](../vm/docs/bootstrap-validation.md)
 cover the independent clean-image test, real timer expiry, kernel upgrades,
 failure recovery, conflict refusal, and the expanded automated regression suite.
 
@@ -264,8 +264,8 @@ Existing extra users, homes, passwords, groups, keys, and unrelated sudo rules
 are preserved. The bootstrap neither deletes them nor enforces a global limit
 on user/admin counts. Future users are managed manually. SSH is now opt-in.
 Older remote commands need `--preset ssh`; the legacy
-`scripts/guest/setup-security.sh` wrapper still selects both security and SSH.
+`scripts/setup-security.sh` wrapper still selects both security and SSH.
 Do not omit `ssh` as a way to remove access.
 
 See [maintenance and recovery](maintenance-recovery.md) for day-to-day operation
-and [the basic desktop checkpoint](basic-validation.md) for fresh-install evidence.
+and [the basic desktop checkpoint](../vm/docs/basic-validation.md) for fresh-install evidence.

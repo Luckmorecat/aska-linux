@@ -178,4 +178,4 @@ follow [Arch troubleshooting](https://wiki.archlinux.org/title/General_troublesh
 for the diagnosed kernel/initramfs/bootloader problem. A home archive cannot
 restore boot files, installed packages, or system configuration. The tested
 recovery scope and remaining limitations are recorded in
-[the checkpoint evidence](basic-validation.md).
+[the checkpoint evidence](../vm/docs/basic-validation.md).

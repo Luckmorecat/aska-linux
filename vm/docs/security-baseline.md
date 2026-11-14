@@ -1,14 +1,14 @@
 > This guide records the SSH-enabled playground policy. For a local desktop,
 > use `--preset security` without SSH options: it opens no inbound ports.
 > Remote commands using `setup.sh` now also require `--preset ssh`.
-> The legacy `setup-security.sh` wrapper selects both. See [bootstrap](bootstrap.md).
+> The legacy `setup-security.sh` wrapper selects both. See [bootstrap](../../docs/bootstrap.md).
 
 # Security baseline
 
 The reusable `security` preset adds UFW to a booted Arch system and includes the
 `base` administrative-access preset. It is verified inside `aska-vm`; that
 guest's firewall is separate from the host's UFW/libvirt NAT configuration.
-See [the bootstrap guide](bootstrap.md) for a fresh installation. No VM hostname
+See [the bootstrap guide](../../docs/bootstrap.md) for a fresh installation. No VM hostname
 or old installation marker is required by the reusable runner.
 
 ## Package layers
@@ -16,7 +16,7 @@ or old installation marker is required by the reusable runner.
 - `packages/arch-base.txt` contains the common bootable packages.
 - `packages/presets/vm.txt` adds `qemu-guest-agent` for QEMU/KVM integration.
   During a fresh VM installation, select it with
-  `scripts/guest/install-base.sh --preset vm`. Without that option, the common
+  `vm/install/install-base.sh --preset vm`. Without that option, the common
   base does not install the guest agent. The existing VM retains its agent.
 - `packages/security.txt` contains `ufw`. Installing a firewall package is not
   sufficient: its rules and boot service are configured by `setup.sh --preset security`.
@@ -98,8 +98,8 @@ restrictions, locked root password, the admin password and sudo rule. Separately
 inspect `systemctl --failed`, listening sockets, and working networking.
 Verification does not reboot or change firewall policy.
 
-`scripts/guest/setup-security.sh` is a compatibility wrapper around this same
-runner with `--preset security`. Copying only that wrapper is insufficient.
+`scripts/setup-security.sh` is a compatibility wrapper around this same
+runner with `--preset security --preset ssh`. Copying only that wrapper is insufficient.
 The earlier confirmed VM firewall is adopted only when its known single SSH
 source rule matches; other existing firewall policies require review.
 
@@ -134,7 +134,7 @@ Verified on 11 November 2026:
   timer remains armed. The QEMU guest agent remains active in this VM.
 - The reusable runner later repeated preview, apply, restoration from backups,
   fresh SSH/sudo confirmation, and reboot checks successfully. See
-  [the bootstrap verification record](bootstrap.md#validation).
+  [the bootstrap verification record](../../docs/bootstrap.md#validation).
 
 The initial audit expected lowercase OpenSSH option names; this version prints
 mixed-case names. Its failure was identified, the prior firewall was restored,

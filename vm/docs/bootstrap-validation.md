@@ -11,7 +11,8 @@ From the repository root, without sudo:
 
 ```sh
 python -m unittest discover -s tests -v
-for script in setup.sh scripts/lib/*.sh scripts/guest/*.sh scripts/*.sh; do
+for script in setup.sh scripts/lib/*.sh vm/install/*.sh \
+  vm/*.sh scripts/session/* scripts/*.sh; do
   bash -n "$script" || exit
 done
 git diff --check

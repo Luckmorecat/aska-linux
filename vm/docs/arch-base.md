@@ -64,10 +64,10 @@ verification above describes the earlier SSH-enabled playground.
    The live installer accepts that key for root SSH so steps can be run and
    reviewed individually. This bootstrap does not format storage.
 2. Inspect the live guest, network, clock, and disk. Unmount the seed CD from
-   `/mnt`, then run `scripts/guest/partition-vm.sh --erase-empty-vm-disk`.
+   `/mnt`, then run `vm/install/partition-vm.sh --erase-empty-vm-disk`.
    The script refuses to proceed outside the Arch live KVM environment, without
    UEFI, with a mounted target, or if `/dev/vda` is not a blank 80 GiB disk.
-3. Run `scripts/guest/install-base.sh --preset vm --user alex`. Choose your
+3. Run `vm/install/install-base.sh --preset vm --user alex`. Choose your
    desired primary username (`admin` remains the default if omitted). It checks
    the mounted root and EFI partition against the guest partition UUIDs, uses
    `pacstrap -K` with
@@ -81,7 +81,7 @@ verification above describes the earlier SSH-enabled playground.
    arch-chroot /mnt /bin/bash /root/aska-configure.sh
    ```
 
-   This is the copy of `scripts/guest/configure-base.sh` staged by the preceding
+   This is the copy of `vm/install/configure-base.sh` staged by the preceding
    step. It checks a target marker before configuring the new root filesystem.
 5. Set the chosen user's password interactively, for example
    `arch-chroot /mnt passwd alex`.
@@ -127,7 +127,7 @@ is locked. Set the primary user password before reboot or there will be no
 usable login. If a public key was explicitly supplied, installed SSH permits only the chosen user, uses public keys, and disables password authentication and root login. The live
 installer's root SSH bootstrap is not copied into the installed root account.
 
-Continue with the [bootstrap guide](bootstrap.md), selecting desktop/security
+Continue with the [bootstrap guide](../../docs/bootstrap.md), selecting desktop/security
 and optionally SSH, repeating
 `--user NAME` for the selected account. Additional users are created manually
 only if needed; desktop setup follows separately.

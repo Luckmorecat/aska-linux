@@ -50,6 +50,6 @@ printf '%s\n' "$primary_user" > /mnt/etc/aska-install-user
 if [[ -n $ssh_key ]]; then
   install -m 0600 "$ssh_key" /mnt/root/aska-admin.pub
 fi
-install -m 0700 "$source_dir/scripts/guest/configure-base.sh" /mnt/root/aska-configure.sh
+install -m 0700 "$source_dir/vm/install/configure-base.sh" /mnt/root/aska-configure.sh
 echo 'Base packages installed. Review fstab, then run the configuration step.'
 cat /mnt/etc/fstab
