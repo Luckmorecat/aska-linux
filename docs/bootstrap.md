@@ -231,9 +231,17 @@ step firewall
 
 Manifest paths are relative to `packages/`. Manifests accept package names,
 blank lines, and `#` comments. The resolver rejects traversal, invalid names,
-unknown steps, symlinked files, and dependency cycles. Available steps are
-implemented explicitly in `scripts/lib/bootstrap.sh`; defining a preset does
-not allow arbitrary shell execution.
+unknown steps, symlinked files, and dependency cycles. Each `step` selects a
+module registered in `scripts/lib/modules.sh`; defining a preset does not allow
+arbitrary shell execution. Add a `# Description: ...` comment for the description
+shown by `--help` and `--list-presets`.
+
+`setup.sh` delegates the workflow to `scripts/lib/runner.sh`. Feature modules in
+`scripts/modules/` own descriptions, checks, special installation, backups,
+configuration and verification. The runner executes each phase across the
+selected modules, preserving installation before the access watchdog and backup
+before configuration. See [the module contract and extension example](modules.md)
+for registration, shared context and standalone recovery requirements.
 
 ## Validation
 

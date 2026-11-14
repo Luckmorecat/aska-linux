@@ -160,7 +160,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
                 packages = set(package_line.removeprefix("packages=").split())
                 self.assertTrue(expected <= packages)
                 self.assertTrue(packages.isdisjoint(excluded | {"hyprland", "qemu-guest-agent", "linux"}))
-                self.assertIn("steps=admin\n", result.stdout)
+                self.assertIn(f"steps=admin {preset}\n", result.stdout)
 
         result = self.resolve("hardware-amd", "hardware-nvidia", "desktop-hyprland", "hardware-amd")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -169,7 +169,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         self.assertEqual(len(packages), len(set(packages)))
         self.assertIn("mesa", packages)
         self.assertIn("nvidia-open", packages)
-        self.assertIn("steps=admin desktop\n", result.stdout)
+        self.assertIn("steps=admin hardware-amd hardware-nvidia desktop\n", result.stdout)
 
     def test_nvidia_cli_checks_kernel_before_account_or_package_changes(self):
         shutil.copytree(PROJECT / "scripts", self.root / "scripts")
@@ -180,6 +180,8 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         # Any unexpected pacman operation must fail, even in --apply mode.
         script = self.root / "scripts/lib/bootstrap.sh"
         original = script.read_text()
+        with (self.root / "scripts/modules/admin.sh").open("a") as module:
+            module.write("\nmodule_admin_read() { printf 'account-boundary\\n'; exit 0; }\n")
         for installed in [False, True]:
             script.write_text(original + f'''
 check_platform() {{ :; }}
@@ -187,7 +189,7 @@ pacman() {{
   [[ "$*" == '-Q linux' ]] || {{ printf 'unexpected package operation' >&2; exit 99; }}
   return {0 if installed else 1}
 }}
-read_admin() {{ printf 'account-boundary\\n'; exit 0; }}
+
 ''')
             for preset in ["hardware-amd", "hardware-nvidia"]:
                 for mode in ["--plan", "--apply"]:

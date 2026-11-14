@@ -1,2 +1,4 @@
+# Description: Base plus AMD GPU firmware, Mesa and Vulkan
 requires base
 packages presets/hardware-amd.txt
+step hardware-amd

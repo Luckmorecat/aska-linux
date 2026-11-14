@@ -1,3 +1,4 @@
+# Description: Base plus Hyprland, greetd/tuigreet password login and desktop tools
 requires base
 packages presets/desktop-hyprland.txt
 step desktop

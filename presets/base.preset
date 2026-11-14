@@ -1,3 +1,4 @@
+# Description: Primary user, sudo, and management packages
 # Installed-system administration; remote access is opt-in.
 packages bootstrap.txt
 step admin

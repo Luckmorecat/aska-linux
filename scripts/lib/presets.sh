@@ -1,5 +1,23 @@
 #!/usr/bin/env bash
 # Presets and manifests are data, never sourced or evaluated.
+source "${BASH_SOURCE[0]%/*}/modules.sh"
+
+list_presets() {
+  local path name line description
+  for path in "$project_dir"/presets/*.preset; do
+    [[ -e $path || -L $path ]] || continue
+    name=${path##*/}; name=${name%.preset}
+    [[ $name =~ ^[a-z][a-z0-9-]*$ && -f $path && ! -L $path ]] || die "Invalid preset file: $path"
+    description=
+    while IFS= read -r line || [[ -n $line ]]; do
+      if [[ $line == '# Description: '* ]]; then
+        description=${line#\# Description: }
+        break
+      fi
+    done < "$path"
+    printf '  %-17s %s\n' "$name" "$description"
+  done
+}
 
 load_packages() {
   local relative=$1 path line
@@ -37,7 +55,7 @@ load_preset() {
       requires) dependencies+=("$value") ;;
       packages) manifests+=("$value") ;;
       step)
-        case $value in admin|ssh|firewall|guest-agent|desktop) ;; *) die "Unknown step: $value" ;; esac
+        module_known "$value" || die "Unknown step: $value"
         tasks+=("$value") ;;
       *) die "Unknown directive in $name: $directive" ;;
     esac
@@ -56,14 +74,3 @@ load_preset() {
 }
 
 has_step() { [[ ${step_seen[$1]+yes} ]]; }
-
-validate_ipv4() {
-  local address=$1 octet
-  local -a octets
-  [[ $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
-  IFS=. read -r -a octets <<< "$address"
-  for octet in "${octets[@]}"; do
-    [[ $octet == 0 || $octet != 0* ]] || return 1
-    ((10#$octet <= 255)) || return 1
-  done
-}

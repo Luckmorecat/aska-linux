@@ -1,3 +1,4 @@
+# Description: Base plus UFW; no inbound exceptions unless ssh is selected
 requires base
 packages security.txt
 step firewall

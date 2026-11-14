@@ -1,2 +1,4 @@
+# Description: Base plus NVIDIA open modules/userspace (Turing+, Arch linux kernel)
 requires base
 packages presets/hardware-nvidia.txt
+step hardware-nvidia

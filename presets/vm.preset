@@ -1,3 +1,4 @@
+# Description: Base plus QEMU guest integration
 requires base
 packages presets/vm.txt
 step guest-agent

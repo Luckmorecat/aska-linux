@@ -125,6 +125,7 @@ are proposals to evaluate when their milestones arrive.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
 - `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
+- `vm/docs/modular-setup-validation.md` — fresh-Arch validation of the modular runner and recovery lifecycle.
 - `vm/docs/single-user-validation.md` — configurable-user and migration checks.
 - `vm/docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.
@@ -134,8 +135,10 @@ are proposals to evaluate when their milestones arrive.
 - `vm/create-playground.sh` — creates the installer VM on prepared external
   storage; requires an already verified Arch ISO.
 - `packages/arch-base.txt` — common base packages, without VM integration.
-- `setup.sh`, `presets/`, and `scripts/lib/` — reusable installed-system runner
-  and its data-only package/configuration selections.
+- `setup.sh` and `scripts/lib/runner.sh` — installed-system entry point and shared
+  lifecycle; `presets/` contains data-only package/module selections.
+- `scripts/modules/` — feature checks, installation, configuration and recovery;
+  [the module guide](docs/modules.md) explains how to add capabilities.
 - `packages/bootstrap.txt` — management packages for an already booted Arch system.
 - `packages/presets/vm.txt` — optional QEMU guest agent; select explicitly with
   `vm/install/install-base.sh --preset vm` during a new VM installation.
@@ -150,7 +153,7 @@ inspect virtualization support and create the VM, while `vm/install/` runs
 inside the installer VM. `vm/docs/` contains playground guides and VM validation
 records; `docs/` contains shared setup, desktop, and maintenance guides.
 The `scripts/` directory contains shared machine setup and session code.
-`setup.sh`, `scripts/lib/`, and `scripts/session/` serve the installed system on
+`setup.sh`, `scripts/lib/`, `scripts/modules/`, and `scripts/session/` serve the installed system on
 VMs or physical hardware. A physical-hardware installer is not implemented yet;
 install Arch separately before using `setup.sh` there.
 

@@ -14,8 +14,12 @@ class OptionalSSHTests(unittest.TestCase):
 source "$1/scripts/lib/presets.sh"
 source "$1/scripts/lib/bootstrap.sh"
 source "$1/scripts/lib/transaction.sh"
+source "$1/scripts/modules/admin.sh"
+source "$1/scripts/modules/ssh.sh"
+source "$1/scripts/modules/firewall.sh"
 die() { printf '%s\\n' "$*" >&2; exit 1; }
 declare -A step_seen=()
+declare -a steps=()
 ''' + body, 'test', str(PROJECT), *args], capture_output=True, text=True,
                               env={k: v for k, v in os.environ.items() if k != 'SSH_CONNECTION'})
 
@@ -25,7 +29,8 @@ admin_user=aska_test_new
 key_file=
 getent() { return 2; }
 if [[ $2 == ssh ]]; then step_seen[ssh]=1; fi
-read_admin
+module_admin_read
+if has_step ssh; then module_ssh_read_key; fi
 [[ $admin_exists == false && $admin_home == /home/aska_test_new ]]
 '''
         self.assertEqual(self.run_shell(body, 'local').returncode, 0)
@@ -37,7 +42,7 @@ read_admin
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             # Redirect system policy paths into a fixture; all other file IO is real.
-            (root / 'bootstrap.sh').write_text((PROJECT / 'scripts/lib/bootstrap.sh').read_text()
+            (root / 'bootstrap.sh').write_text((PROJECT / 'scripts/modules/admin.sh').read_text()
                                                .replace('/etc/sudoers', tmp + '/sudoers'))
             (root / 'home').mkdir()
             result = self.run_shell('''
@@ -48,7 +53,7 @@ admin_exists=true
 passwd() { printf '%s P\\n' "$admin_user"; }
 visudo() { :; }
 sudo() { :; }
-configure_admin
+module_admin_configure
 [[ ! -e $admin_home/.ssh ]]
 [[ $(stat -c %a "$admin_home") == 700 ]]
 [[ $(cat "$2/sudoers.d/10-$admin_user") == "$admin_user ALL=(ALL:ALL) ALL" ]]
@@ -58,7 +63,9 @@ configure_admin
     def test_local_verification_does_not_invoke_sshd_or_inspect_keys(self):
         result = self.run_shell('''
 packages=()
-verify_access() { :; }
+steps=(admin)
+module_loaded[admin]=1
+module_admin_verify() { :; }
 systemctl() { echo 'Unexpected service check' >&2; return 90; }
 verify_setup
 ''')
@@ -72,6 +79,8 @@ mkdir "$state/backups"
 admin_user=alex
 ssh_source=
 selected_presets=(base)
+steps=(admin)
+module_loaded[admin]=1
 save_file() { printf '%s\\n' "$1" >> "$state/saved"; }
 systemctl() { echo 'Unexpected service check' >&2; return 90; }
 arm_rollback() { :; }
@@ -85,7 +94,7 @@ trap - EXIT
     def test_local_firewall_refuses_remote_session(self):
         result = self.run_shell('''
 SSH_CONNECTION='192.0.2.1 1234 192.0.2.2 22'
-firewall_preflight
+module_firewall_check_policy
 ''')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('local console', result.stderr)
@@ -119,7 +128,7 @@ printf '%s\\n' "${packages[*]}" "${steps[*]}"
         for terminal in ['direct', 'sudo']:
             with self.subTest(terminal=terminal):
                 result = self.run_shell('''
-source "$1/scripts/lib/desktop.sh"
+source "$1/scripts/modules/desktop.sh"
 mode=apply
 unset SUDO_TTY
 if [[ $2 == sudo ]]; then
@@ -129,7 +138,7 @@ else
   tty() { echo /dev/tty1; }
 fi
 systemctl() { return 1; }
-desktop_preflight
+module_desktop_preflight privileged
 ''', terminal)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('separate console', result.stderr)
@@ -144,7 +153,7 @@ desktop_preflight
                 (root / 'ssh-source').write_text(old + '\n')
                 (root / 'user.rules').write_text('### tuple ###\n' if old else '')
                 (root / 'user6.rules').write_text('')
-                (root / 'bootstrap.sh').write_text((PROJECT / 'scripts/lib/bootstrap.sh').read_text()
+                (root / 'bootstrap.sh').write_text((PROJECT / 'scripts/modules/firewall.sh').read_text()
                                                    .replace('/etc/ufw', tmp)
                                                    .replace('/var/lib/aska-security', tmp + '/legacy'))
                 result = self.run_shell('''
@@ -157,6 +166,6 @@ ufw() {
   if [[ $1 == status ]]; then echo 'Status: active';
   else printf 'ufw allow from %s to any port 22\n' "$(cat "$state/ssh-source")"; fi
 }
-firewall_preflight
+module_firewall_check_policy
 ''', tmp, new, str(enabled))
                 self.assertEqual(result.returncode == 0, success, result.stderr)

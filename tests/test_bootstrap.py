@@ -21,12 +21,13 @@ class AccessPolicyTests(unittest.TestCase):
     def verify(self, policy, user="admin"):
         program = r'''
 set -euo pipefail
-source "$1/scripts/lib/bootstrap.sh"
+source "$1/scripts/modules/ssh.sh"
+source "$1/scripts/modules/firewall.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 sshd() { if [[ $1 == -T ]]; then printf '%s\n' "$POLICY"; fi; }
 admin_user=$PRIMARY_USER
 ssh_source=192.0.2.1
-verify_ssh_policy
+module_ssh_verify_policy
 '''
         return subprocess.run(
             ["bash", "-c", program, "test", str(PROJECT)],
@@ -59,13 +60,14 @@ verify_ssh_policy
     def test_unreadable_firewall_state_is_not_treated_as_empty(self):
         program = r'''
 set -euo pipefail
-source "$1/scripts/lib/bootstrap.sh"
+source "$1/scripts/modules/ssh.sh"
+source "$1/scripts/modules/firewall.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 has_step() { [[ $1 == ssh ]]; }
 systemctl() { return 1; }
 ufw() { return 1; }
 state=$2
-firewall_preflight
+module_firewall_check_policy
 '''
         with tempfile.TemporaryDirectory() as temporary:
             result = subprocess.run(
@@ -119,7 +121,7 @@ apply_exit 1
                 else:
                     self.assertIn("SYSTEMCTL stop aska-bootstrap-rollback.timer", result.stdout)
 
-    def run_rollback(self, failure, desktop=False):
+    def run_rollback(self, failure, desktop=False, firewall_enabled=False, missing_target=False):
         # Exercise the exact standalone recovery body emitted by the runner.
         source = (PROJECT / "scripts/lib/transaction.sh").read_text()
         script = source.split("<<'ROLLBACK'\n", 1)[1].split("\nROLLBACK", 1)[0]
@@ -139,6 +141,33 @@ apply_exit 1
             (transaction / "rollback.sh").write_text(
                 script.replace("state=/var/lib/aska", 'state="$TEST_STATE"')
             )
+            if missing_target:
+                (transaction / "default-target").unlink()
+            (root / "ufw.conf").write_text("ENABLED=yes\n" if firewall_enabled else "ENABLED=no\n")
+            # Capture real feature handlers, then remove their copied source.
+            # Recovery must use only the immutable transaction artifacts.
+            modules = root / "modules"
+            modules.mkdir()
+            for name in ["firewall", "desktop"]:
+                (modules / (name + ".sh")).write_text(
+                    (PROJECT / "scripts/modules" / (name + ".sh")).read_text()
+                    .replace("/etc/ufw/ufw.conf", str(root / "ufw.conf")))
+            capture = r'''
+set -euo pipefail
+source "$1/scripts/lib/transaction.sh"
+source "$2/modules/firewall.sh"
+source "$2/modules/desktop.sh"
+transaction=$2/backups/apply.test
+if [[ $3 == True ]]; then
+  save_recovery before-files module_desktop_restore_before_files
+fi
+save_recovery before-files module_firewall_restore_before_files
+save_recovery before-service module_firewall_restore_before_service
+rm -r "$2/modules"
+'''
+            subprocess.run(["bash", "-c", capture, "test", str(PROJECT), str(root), str(desktop)],
+                           capture_output=True, text=True, check=True)
+
             mock = root / "mock"
             mock.write_text('''#!/usr/bin/env python3
 import os, sys
@@ -192,6 +221,23 @@ if name == "rm" and args[-1] == os.environ["TEST_STATE"] + "/pending":
         self.assertIn("/etc/ssh/sshd_config", trace)
         self.assertIn("systemctl restart sshd.service", trace)
         self.assertIn("Restoration incomplete", result.stderr)
+        self.assertTrue(pending)
+
+    def test_saved_firewall_handler_enables_only_before_its_service_is_restored(self):
+        result, trace, pending = self.run_rollback("", firewall_enabled=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(trace.index("cp "), trace.index("ufw --force enable"))
+        self.assertLess(trace.index("systemctl restart sshd.service"), trace.index("ufw --force enable"))
+        self.assertLess(trace.index("ufw --force enable"), trace.index("systemctl stop ufw.service", trace.index("ufw --force enable")))
+        self.assertEqual(trace.count("ufw --force enable"), 1)
+        self.assertFalse(pending)
+
+    def test_missing_saved_target_retains_pending_but_restores_other_features(self):
+        result, trace, pending = self.run_rollback("", desktop=True, missing_target=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ufw --force disable", trace)
+        self.assertIn("systemctl restart sshd.service", trace)
+        self.assertIn("systemctl restart getty@tty1.service", trace)
         self.assertTrue(pending)
 
     def test_copy_or_service_failure_keeps_pending_and_attempts_remaining_steps(self):

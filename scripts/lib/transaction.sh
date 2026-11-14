@@ -14,6 +14,27 @@ save_file() {
   fi
 }
 
+save_service() {
+  local service=$1 enabled active
+  enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
+  active=$(systemctl is-active "$service.service" 2>/dev/null || true)
+  printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
+}
+
+save_recovery() {
+  local phase=$1 handler=$2
+  case $phase in before-files|before-service) ;; *) die "Unknown recovery phase: $phase" ;; esac
+  [[ $handler =~ ^module_[a-z0-9_]+$ ]] && declare -F "$handler" >/dev/null || die "Invalid recovery handler: $handler"
+  mkdir -p "$transaction/recovery"
+  {
+    printf '#!/usr/bin/env bash\nset -euo pipefail\n'
+    declare -f "$handler"
+    printf '%s "$@"\n' "$handler"
+  } > "$transaction/recovery/$handler.sh"
+  chmod 0700 "$transaction/recovery/$handler.sh"
+  printf '%s\n' "$handler" >> "$transaction/recovery/$phase"
+}
+
 arm_rollback() {
   local boot_seconds deadline
   # Perl is already required by Git. Use the same clock as systemd's timer;
@@ -28,31 +49,11 @@ arm_rollback() {
 }
 
 begin_transaction() {
-  local service relative enabled active
   transaction=$(mktemp -d "$state/backups/apply.XXXXXXXX")
   : > "$transaction/existing"
   : > "$transaction/absent"
   : > "$transaction/services"
-  save_file "etc/sudoers.d/10-$admin_user"
-  if has_step ssh; then
-    for relative in etc/ssh/sshd_config etc/ssh/sshd_config.d/00-aska-base.conf; do
-      save_file "$relative"
-    done
-    for service in sshd; do
-      enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
-      active=$(systemctl is-active "$service.service" 2>/dev/null || true)
-      printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
-    done
-  fi
-  if has_step firewall; then
-    for relative in etc/default/ufw etc/ufw/ufw.conf etc/ufw/user.rules etc/ufw/user6.rules; do
-      save_file "$relative"
-    done
-    enabled=$(systemctl is-enabled ufw.service 2>/dev/null || true)
-    active=$(systemctl is-active ufw.service 2>/dev/null || true)
-    printf 'ufw %s %s\n' "$enabled" "$active" >> "$transaction/services"
-  fi
-  if has_step desktop; then backup_desktop; fi
+  modules_run backup
   printf '%s\n' "$admin_user" > "$transaction/admin"
   printf '%s\n' "$ssh_source" > "$transaction/ssh-source"
   printf '%s\n' "${selected_presets[@]}" > "$transaction/presets"
@@ -65,15 +66,15 @@ exec 9> "$state/lock"
 flock 9
 [[ -f $state/pending && $(cat "$state/pending") == "$transaction" ]] || exit 0
 restore_failed=0
-if [[ -f $transaction/default-target ]]; then
-  systemctl stop greetd.service || restore_failed=1
-  systemctl set-default "$(cat "$transaction/default-target")" || restore_failed=1
-fi
-if grep -q '^ufw ' "$transaction/services"; then
-  # A broken firewall must not prevent restoration of SSH and sudo access.
-  ufw --force disable || restore_failed=1
-  systemctl stop ufw.service || restore_failed=1
-fi
+run_recovery() {
+  local phase=$1 handler
+  shift
+  [[ -f $transaction/recovery/$phase ]] || return 0
+  while IFS= read -r handler; do
+    /bin/bash "$transaction/recovery/$handler.sh" "$transaction" "$@" || restore_failed=1
+  done < "$transaction/recovery/$phase"
+}
+run_recovery before-files
 while IFS= read -r relative; do
   cp -a "$transaction/files/$relative" "/$relative" || restore_failed=1
 done < "$transaction/existing"
@@ -84,9 +85,7 @@ while read -r service enabled active; do
     enabled-runtime) systemctl enable --runtime "$service.service" ;;
     *) systemctl disable "$service.service" ;;
   esac || restore_failed=1
-  if [[ $service == ufw ]] && grep -qx 'ENABLED=yes' /etc/ufw/ufw.conf; then
-    ufw --force enable || restore_failed=1
-  fi
+  run_recovery before-service "$service"
   if [[ $active == active ]]; then
     systemctl restart "$service.service" || restore_failed=1
   else
@@ -131,7 +130,7 @@ confirm_transaction() {
   # The root-only state lock serializes confirmation with the timer's rollback.
   passwd -l root
   cp "$transaction/admin" "$state/admin"
-  if has_step firewall; then cp "$transaction/ssh-source" "$state/ssh-source"; fi
+  modules_confirm_state
   cp "$transaction/presets" "$state/presets"
   # Retire metadata from the removed fixed-role preset only after new access
   # is confirmed. Rollback before confirmation retains the previous metadata.

@@ -1,0 +1,174 @@
+# Setup modules
+
+Presets remain data: `requires` composes presets, `packages` selects manifests,
+and `step` selects an allowed module. The registry in `scripts/lib/modules.sh`
+maps each module ID to a file under `scripts/modules/` and explicitly lists its
+implemented phases. Parsing a preset validates IDs without loading module code.
+After all presets resolve, the runner loads the selected files and verifies
+their declared hooks. Dependency order and deduplication come from the preset
+resolver; filenames do not determine execution order.
+
+## Entry point and phase order
+
+`setup.sh` enables strict Bash error handling, locates the checkout, and calls
+`setup_main` from `scripts/lib/runner.sh`. The runner owns CLI parsing and the
+workflow; `bootstrap.sh` supplies shared host eligibility and verification,
+`presets.sh` resolves data, and `transaction.sh` owns recovery.
+
+The apply sequence is: resolve/load selected modules → preflight options →
+platform check → preflight unprivileged → preflight account → plan output →
+privileged preflight → state lock → privileged preflight → official packages →
+module install → privileged preflight → all module backups → watchdog → all
+module configuration → package/module verification. Privileged checks repeat
+because installation can introduce new conflicts. The locked check also protects
+the mutation boundary. Confirmation verifies before locking the root password.
+
+Default and explicit plans stop after read-only checks and descriptions. Root
+plans also perform privileged checks. They never acquire the state lock, create
+state, install packages, or run backup/configuration hooks. Rollback bypasses
+preset/account validation and executes the previously saved recovery artifact.
+
+## Hook contract
+
+Name hooks `module_<id>_<phase>`, replacing hyphens in IDs with underscores.
+Keep module files limited to function definitions: loading a module must have
+no system effects. Namespace private helpers with the same prefix and declare
+temporary variables `local`. List only implemented phases in the registry;
+an undeclared phase is deliberately absent, while a declared missing function
+is an error.
+
+| Phase | Contract |
+| --- | --- |
+| `plan` | Print intended changes; perform only read-only queries |
+| `preflight options` | Validate the selected feature's CLI options without querying system state |
+| `preflight unprivileged` | Check machine prerequisites, before account discovery, without requiring root or changing state |
+| `preflight account` | Discover account/key context read-only, after machine checks and before plan output |
+| `preflight privileged` | Check privileged conflicts; remain read-only and tolerate repeated calls before/after installation |
+| `install` | Install special packages after the combined official package transaction, before the rollback watchdog |
+| `backup` | Capture managed configuration and service state in the current transaction before any module configures the system |
+| `configure` | Apply the selected feature's configuration after backups and watchdog setup |
+| `verify` | Check the resulting state without modifying it |
+
+Run phases through `modules_run`, directly under `set -euo pipefail`. Do not
+wrap phase dispatch in `if`, `!`, `&&` or `||`: Bash would suppress `errexit`
+inside called hooks. A failed command must stop the phase and reach the runner's
+failure/recovery handling. Use explicit checks only for expected probe failures.
+
+## Shared context
+
+The runner provides `project_dir`, `mode`, `admin_user`, `admin_home`,
+`admin_exists`, `key_file`, `public_key`, `ssh_source`, `state`, and
+`transaction`. The admin module produces `admin_home` and `admin_exists` in
+`preflight account`; selected SSH then produces `public_key`. Account context
+is available after this scope. Earlier `options` and `unprivileged` scopes must
+not depend on it. Keeping machine checks separate ensures NVIDIA's kernel guard
+runs before account inspection regardless of requested preset order.
+`transaction` is valid during backup/configuration and transaction verification.
+Other verification may run without a pending transaction.
+
+Read selections through `steps`, `selected_presets`, `packages`, and `has_step`.
+Modules must not change the selection arrays or registry while phases execute.
+Use `die` for explicit errors and `save_file` for backed-up paths relative to
+`/`. Backups describe the state before configuration; package changes are outside
+configuration rollback. The runner owns locks, the watchdog, confirmation, and
+the standalone saved rollback script.
+
+## Feature ownership and dependencies
+
+Admin owns the primary user's identity, password and sudo policy. All existing
+presets require `base`, so admin discovery/configuration precedes dependent
+features. The mandatory admin module rejects SSH options when SSH is unselected,
+without loading SSH code or inspecting SSH files. Selected SSH owns key handling,
+SSH policy and its requirement that a source address also selects the firewall.
+Firewall owns the required source address when combined with SSH and the rules
+for adopting or changing prior firewall state. These checks use selected module
+IDs; alphabetical loading order has no meaning.
+
+Before enabling SSH, its configure hook explicitly calls `module_admin_verify`
+and its own access verifier. This preserves the requirement that local password
+and sudo access work before SSH policy is activated. Desktop owns Chrome and
+login/display configuration. Guest integration and each GPU choice own their
+machine checks and descriptions; the runner verifies selected official packages.
+
+## Saved recovery
+
+A module's backup hook calls `save_file` and `save_service` for managed resources.
+Desktop also saves the default boot target. All selected backup hooks finish
+before the watchdog is armed or any configuration hook runs.
+
+For the concrete firewall and desktop recovery needs, `save_recovery PHASE
+FUNCTION` captures a namespaced function into the protected transaction directory.
+The two phases are `before-files` (before restoring configuration) and
+`before-service` (after restoring that service's enablement, before its activity).
+Handlers run in registration order, derived from selected module order. Each
+receives the transaction path as `$1`; `before-service` also receives the service
+name as `$2` and must ignore unrelated services.
+
+Captured handlers must be self-contained: use only arguments, saved transaction
+files, and installed system commands. They cannot call helpers from the checkout
+or rely on the apply process's globals. A handler must attempt each of its own
+restoration steps, accumulate failures, and return nonzero if any fail. The
+recovery engine runs each saved handler in a separate Bash process, continues
+with other handlers/files/services after failure, and retains pending state if
+anything failed. Keep the whole backup directory when transporting a recovery
+artifact: `rollback.sh`, saved files, metadata and captured `recovery/` scripts.
+No live module file or source checkout is needed to execute it.
+
+Existing saved rollback scripts remain directly executable; the runner does not
+rewrite them. Feature confirmation metadata is declared in `module_state_files`
+in the registry. Firewall retains `ssh-source`; the runner copies it from the
+matching transaction only after verification and access confirmation. This also
+works for pending transactions created before modules existed.
+
+
+## Adding a capability
+
+For an ordinary application, edit the selected package manifest. Add a preset
+when users need a separate selection or bundle. Add a module when configuration,
+checks, special installation, or recovery require executable behavior.
+
+A small example that manages `/etc/aska-example.conf` needs no runner edits:
+
+1. Add `config/example.conf` and `scripts/modules/example.sh`:
+
+   ```bash
+   module_example_plan() {
+     printf '  - Install the example configuration.\n'
+   }
+   module_example_backup() { save_file etc/aska-example.conf; }
+   module_example_configure() {
+     install -m 0644 "$project_dir/config/example.conf" /etc/aska-example.conf
+   }
+   module_example_verify() {
+     cmp -s "$project_dir/config/example.conf" /etc/aska-example.conf
+   }
+   ```
+
+2. Add `example` to the `module_files` and `module_phases` declarations in
+   `scripts/lib/modules.sh`:
+
+   ```bash
+   # In module_files:
+   [example]=example.sh
+   # In module_phases:
+   [example]='plan backup configure verify'
+   ```
+
+3. Add `presets/example.preset`:
+
+   ```text
+   # Description: Base plus example configuration
+   requires base
+   step example
+   ```
+
+4. Test `./setup.sh --preset example --plan` in an eligible test environment,
+   then exercise apply/verification/rollback in a disposable VM. Add preflight
+   checks for any feature-specific conflicts and tests for its failure behavior.
+
+The first `# Description: ...` comment supplies each preset's description in
+`--help` and `--list-presets`. Listing reads these comments as literal text and
+never loads feature code. Presets without a description still list by name.
+Package manifests may be shared by presets; module IDs need not match preset
+names (`desktop-hyprland` selects `desktop`). A new registered module is inactive
+until a selected preset includes its `step`.

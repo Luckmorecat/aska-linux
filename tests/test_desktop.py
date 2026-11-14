@@ -81,13 +81,13 @@ class DesktopSeedTests(unittest.TestCase):
 class LoginPolicyTests(unittest.TestCase):
     def generated(self, function, user='alex'):
         result = subprocess.run(
-            ['bash', '-c', 'source "$1/scripts/lib/desktop.sh"; admin_user=$2; "$3"',
+            ['bash', '-c', 'source "$1/scripts/modules/desktop.sh"; admin_user=$2; "$3"',
              'test', str(PROJECT), user, function], text=True, capture_output=True, check=True)
         return result.stdout
 
     def test_greeter_requires_authentication_and_has_no_fixed_login_user(self):
         import tomllib
-        config = tomllib.loads(self.generated('desktop_greetd_config'))
+        config = tomllib.loads(self.generated('module_desktop_greetd_config'))
         self.assertNotIn('initial_session', config)
         self.assertEqual(config['default_session']['user'], 'greeter')
         self.assertIn('/usr/local/bin/aska-hyprland', config['default_session']['command'])
@@ -96,7 +96,7 @@ class LoginPolicyTests(unittest.TestCase):
     def test_graphical_admin_identity_uses_the_selected_primary_user(self):
         for user in ['alex', 'admin', 'my-user']:
             with self.subTest(user=user):
-                rules = self.generated('desktop_polkit_config', user)
+                rules = self.generated('module_desktop_polkit_config', user)
                 self.assertIn('unix-user:' + user, rules)
                 self.assertNotIn('polkit.Result.YES', rules)
                 self.assertNotIn('unix-group:wheel', rules)

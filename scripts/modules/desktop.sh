@@ -1,6 +1,24 @@
 #!/usr/bin/env bash
 
-desktop_files() {
+module_desktop_plan() {
+  printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
+  if ! pacman -Q google-chrome >/dev/null 2>&1; then
+    printf '  - Download Chrome from Google; verify Google-signed metadata and the package SHA256.\n'
+    printf '  - Repackage as a temporary unprivileged user and install with pacman -U.\n'
+    printf '  - Install build/verification tools and Chrome dependencies from official Arch repositories.\n'
+  fi
+  printf '  - Default new desktop profiles to Google Chrome for web links and HTML.\n'
+  printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
+  printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
+}
+
+module_desktop_install() {
+  if ! pacman -Q google-chrome >/dev/null 2>&1; then
+    bash "$project_dir/scripts/install-google-chrome.sh"
+  fi
+}
+
+module_desktop_files() {
   printf '%s\n' etc/greetd/config.toml usr/local/bin/aska-hyprland \
     etc/polkit-1/rules.d/40-aska-admin.rules
   local file
@@ -9,7 +27,7 @@ desktop_files() {
   done < <(find "$project_dir/config/desktop" -type f -print0 | sort -z)
 }
 
-desktop_greetd_config() {
+module_desktop_greetd_config() {
   cat <<'CONFIG'
 # Managed by Aska: password login, no initial_session/autologin.
 [terminal]
@@ -20,7 +38,7 @@ user = "greeter"
 CONFIG
 }
 
-desktop_polkit_config() {
+module_desktop_polkit_config() {
   cat <<RULES
 // Managed by Aska: identify the password-authenticated administrator.
 polkit.addAdminRule(function(action, subject) {
@@ -29,7 +47,8 @@ polkit.addAdminRule(function(action, subject) {
 RULES
 }
 
-desktop_preflight() {
+module_desktop_preflight() {
+  [[ $1 == privileged ]] || return 0
   local file parent service status target console
   # sudo may allocate a PTY; SUDO_TTY retains the calling login console.
   console=${SUDO_TTY:-$(tty 2>/dev/null || true)}
@@ -44,7 +63,7 @@ desktop_preflight() {
       parent=$(dirname "$parent")
     done
     [[ ! -e /$file || -f /$file ]] || die "Expected regular desktop file: /$file"
-  done < <(desktop_files)
+  done < <(module_desktop_files)
   for service in greetd; do
     status=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
     [[ $status != masked && $status != masked-runtime ]] || die "Review masked $service before installing the desktop"
@@ -56,7 +75,7 @@ desktop_preflight() {
   for service in sddm gdm lightdm ly; do
     if systemctl is-active --quiet "$service.service"; then die "Another login service is running: $service"; fi
   done
-  if systemctl is-active --quiet greetd.service && ! cmp -s <(desktop_greetd_config) /etc/greetd/config.toml; then
+  if systemctl is-active --quiet greetd.service && ! cmp -s <(module_desktop_greetd_config) /etc/greetd/config.toml; then
     die 'Stop greetd from a separate console or SSH session before replacing its login settings'
   fi
   if [[ -f /etc/greetd/config.toml ]] && ! grep -qx '# Managed by Aska: password login, no initial_session/autologin.' /etc/greetd/config.toml; then
@@ -68,18 +87,26 @@ desktop_preflight() {
   fi
 }
 
-backup_desktop() {
-  local file service enabled active
-  while IFS= read -r file; do save_file "$file"; done < <(desktop_files)
+module_desktop_backup() {
+  local file service
+  while IFS= read -r file; do save_file "$file"; done < <(module_desktop_files)
   systemctl get-default > "$transaction/default-target"
-  for service in greetd getty@tty1; do
-    enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
-    active=$(systemctl is-active "$service.service" 2>/dev/null || true)
-    printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
-  done
+  for service in greetd getty@tty1; do save_service "$service"; done
+  save_recovery before-files module_desktop_restore_before_files
 }
 
-configure_desktop() {
+module_desktop_restore_before_files() {
+  local failed=0 target
+  systemctl stop greetd.service || failed=1
+  if target=$(cat "$1/default-target"); then
+    systemctl set-default "$target" || failed=1
+  else
+    failed=1
+  fi
+  return "$failed"
+}
+
+module_desktop_configure() {
   local file relative
   local version
   version=$(pacman -Q hyprland | awk '{print $2}')
@@ -90,11 +117,11 @@ configure_desktop() {
     install -D -m 0644 "$file" "/etc/aska/desktop/$relative"
   done < <(find "$project_dir/config/desktop" -type f -print0)
   install -m 0755 "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland
-  desktop_greetd_config > /etc/greetd/config.toml
+  module_desktop_greetd_config > /etc/greetd/config.toml
   chown root:root /etc/greetd/config.toml
   chmod 0644 /etc/greetd/config.toml
   install -d -m 0755 /etc/polkit-1/rules.d
-  desktop_polkit_config > /etc/polkit-1/rules.d/40-aska-admin.rules
+  module_desktop_polkit_config > /etc/polkit-1/rules.d/40-aska-admin.rules
   chown root:root /etc/polkit-1/rules.d/40-aska-admin.rules
   chmod 0644 /etc/polkit-1/rules.d/40-aska-admin.rules
   systemctl set-default graphical.target
@@ -102,17 +129,17 @@ configure_desktop() {
   systemctl enable --now greetd.service
 }
 
-verify_desktop() {
+module_desktop_verify() {
   pacman -Q google-chrome || die 'Google Chrome is not installed'
-  cmp -s <(desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
-  cmp -s <(desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
+  cmp -s <(module_desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
+  cmp -s <(module_desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
   cmp -s "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'
   local file relative expected_mode
   while IFS= read -r file; do
     expected_mode=644
     [[ $file != usr/local/bin/aska-hyprland ]] || expected_mode=755
     [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == "0:$expected_mode" ]] || die "Desktop file ownership or permissions differ: /$file"
-  done < <(desktop_files)
+  done < <(module_desktop_files)
   while IFS= read -r -d '' file; do
     relative=${file#"$project_dir/config/desktop/"}
     cmp -s "$file" "/etc/aska/desktop/$relative" || die "Desktop starter file differs: $relative"

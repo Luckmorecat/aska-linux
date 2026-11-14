@@ -1,3 +1,4 @@
+# Description: Base plus key-only SSH access
 requires base
 packages presets/ssh.txt
 step ssh
