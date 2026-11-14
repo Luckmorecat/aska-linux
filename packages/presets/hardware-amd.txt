@@ -1,0 +1,5 @@
+# Modern AMD GPUs using the kernel's amdgpu driver; CPU vendor is independent.
+linux-firmware-amdgpu
+mesa
+vulkan-radeon
+pciutils

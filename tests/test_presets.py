@@ -146,6 +146,64 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Error:", result.stderr)
 
+    def test_hardware_selections_are_independent_and_can_be_combined(self):
+        shutil.copytree(PROJECT / "presets", self.root / "presets", dirs_exist_ok=True)
+        shutil.copytree(PROJECT / "packages", self.root / "packages", dirs_exist_ok=True)
+        for preset, expected, excluded in [
+            ("hardware-amd", {"linux-firmware-amdgpu", "mesa", "vulkan-radeon"}, {"nvidia-open", "nvidia-utils"}),
+            ("hardware-nvidia", {"nvidia-open", "nvidia-utils"}, {"linux-firmware-amdgpu", "vulkan-radeon"}),
+        ]:
+            with self.subTest(preset=preset):
+                result = self.resolve(preset)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
+                packages = set(package_line.removeprefix("packages=").split())
+                self.assertTrue(expected <= packages)
+                self.assertTrue(packages.isdisjoint(excluded | {"hyprland", "qemu-guest-agent", "linux"}))
+                self.assertIn("steps=admin\n", result.stdout)
+
+        result = self.resolve("hardware-amd", "hardware-nvidia", "desktop-hyprland", "hardware-amd")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
+        packages = package_line.removeprefix("packages=").split()
+        self.assertEqual(len(packages), len(set(packages)))
+        self.assertIn("mesa", packages)
+        self.assertIn("nvidia-open", packages)
+        self.assertIn("steps=admin desktop\n", result.stdout)
+
+    def test_nvidia_cli_checks_kernel_before_account_or_package_changes(self):
+        shutil.copytree(PROJECT / "scripts", self.root / "scripts")
+        shutil.copytree(PROJECT / "presets", self.root / "presets", dirs_exist_ok=True)
+        shutil.copytree(PROJECT / "packages", self.root / "packages", dirs_exist_ok=True)
+        shutil.copy(PROJECT / "setup.sh", self.root / "setup.sh")
+        # Exercise the CLI guard without consulting host packages or accounts.
+        # Any unexpected pacman operation must fail, even in --apply mode.
+        script = self.root / "scripts/lib/bootstrap.sh"
+        original = script.read_text()
+        for installed in [False, True]:
+            script.write_text(original + f'''
+check_platform() {{ :; }}
+pacman() {{
+  [[ "$*" == '-Q linux' ]] || {{ printf 'unexpected package operation' >&2; exit 99; }}
+  return {0 if installed else 1}
+}}
+read_admin() {{ printf 'account-boundary\\n'; exit 0; }}
+''')
+            for preset in ["hardware-amd", "hardware-nvidia"]:
+                for mode in ["--plan", "--apply"]:
+                    with self.subTest(installed=installed, preset=preset, mode=mode):
+                        result = subprocess.run(
+                            ["bash", str(self.root / "setup.sh"), "--preset", preset, mode],
+                            capture_output=True, text=True,
+                        )
+                        if preset == "hardware-nvidia" and not installed:
+                            self.assertNotEqual(result.returncode, 0)
+                            self.assertIn("requires the installed Arch linux kernel", result.stderr)
+                            self.assertNotIn("account-boundary", result.stdout)
+                        else:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertIn("account-boundary", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,13 @@ check_platform() {
   command -v pacman >/dev/null || die 'pacman is required'
 }
 
+hardware_preflight() {
+  # nvidia-open depends on linux. Refuse to introduce a new kernel implicitly.
+  if [[ ${preset_seen[hardware-nvidia]:-} == done ]]; then
+    pacman -Q linux >/dev/null 2>&1 || die 'hardware-nvidia requires the installed Arch linux kernel; LTS/custom kernels need a matching NVIDIA driver outside this preset'
+  fi
+}
+
 read_admin() {
   local record name password uid gid gecos shell
   admin_home=/home/$admin_user

@@ -4,9 +4,11 @@ A lean, convenient Arch Linux setup built around Hyprland. Aska keeps the
 useful parts of a complete desktop while making every package, service, and
 configuration choice deliberate and understandable.
 
-The project starts as a reproducible configuration on top of Arch: explicit
-package lists, system configuration, per-user dotfiles, and small, repeatable
-setup steps. The first target is a VM playground; physical hardware comes later.
+Aska targets physical x86-64 machines with a reproducible configuration on top
+of Arch: explicit package lists, system configuration, per-user dotfiles, and
+small, repeatable setup steps. The VM playground is the development and testing
+environment. Current integration evidence comes from that playground; physical
+hardware validation is still pending.
 
 ## Principles
 
@@ -44,9 +46,11 @@ The `security` preset adds UFW with no inbound exceptions. Add `--preset ssh`
 and a public key for remote access; combining SSH with security requires
 `--ssh-from IPV4`. The `vm` preset adds QEMU integration. The `desktop-hyprland` preset adds password login and a
 usable desktop; see [the desktop guide](docs/desktop-hyprland.md). All include
-`base`. Test a new local password login and sudo (also a new SSH login when
-selected), then repeat the same preset/user/source arguments with `--confirm` before the
-10-minute rollback expires. Confirm before rebooting, then use `--verify`.
+`base`. Add `hardware-amd` or `hardware-nvidia` for the machine's GPU; see
+[hardware selection and validation](docs/hardware.md). Test a new local password
+login and sudo (also a new SSH login when selected), then repeat the same
+preset/user/source arguments with `--confirm` before the 10-minute rollback
+expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
 system. Disk preparation and boot installation remain separate. Only one primary
@@ -102,8 +106,9 @@ VM-tested scope; physical hardware remains a separate milestone.
 8. Reproduce the accepted setup on physical hardware and validate real graphics,
    gaming, suspend/resume, and peripherals.
 
-Common configuration should be reusable with small hardware selections. The
-VM has its own virtual hardware needs. Physical machine presets are still open.
+Common configuration is reusable with explicit `hardware-amd` and
+`hardware-nvidia` GPU selections. The VM has its own virtual hardware needs;
+use `vm` for guest integration. Other physical hardware selections remain open.
 Btrfs + LUKS, Snapper/snap-pac, restic, and systemd-boot with signed UKIs/sbctl
 are proposals to evaluate when their milestones arrive.
 
@@ -115,6 +120,7 @@ are proposals to evaluate when their milestones arrive.
   rollback, preset format, and tested limitations.
 - `vm/docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
+- `docs/hardware.md` — AMD/NVIDIA presets, compatibility, and physical GPU validation.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
 - `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.

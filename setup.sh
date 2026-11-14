@@ -7,7 +7,7 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
-                  [--preset base|ssh|vm|security|desktop-hyprland]... [--user NAME]
+                  [--preset NAME]... [--user NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
 
@@ -15,6 +15,8 @@ Default: read-only plan, base preset, one sudo user named admin.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
 Optional presets include base automatically. SSH requires --preset ssh.
+Presets: base, ssh, vm, security, desktop-hyprland, hardware-amd, hardware-nvidia.
+hardware-nvidia supports Turing and newer GPUs with Arch's linux kernel.
 security + ssh requires --ssh-from; security alone opens no inbound ports.
 Use root/sudo for apply, confirm, verify, and rollback. Apply retains pacman's
 transaction confirmation and prompts interactively if admin needs a password.
@@ -45,6 +47,8 @@ while (($#)); do
     --list-presets)
       printf 'base      Primary user, sudo, and management packages\nssh       Base plus key-only SSH access\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; no inbound exceptions unless ssh is selected\n'
       printf 'desktop-hyprland  Base plus Hyprland, greetd/tuigreet password login and desktop tools\n'
+      printf 'hardware-amd     Base plus AMD GPU firmware, Mesa and Vulkan\n'
+      printf 'hardware-nvidia  Base plus NVIDIA open modules/userspace (Turing+, Arch linux kernel)\n'
       exit 0 ;;
     --plan|--apply|--confirm|--verify|--rollback)
       [[ $mode_set == false ]] || die 'Select exactly one operation'
@@ -95,6 +99,7 @@ if has_step guest-agent; then
   case $(systemd-detect-virt --vm 2>/dev/null || true) in kvm|qemu) ;; *) die 'The vm preset requires QEMU/KVM';; esac
 fi
 check_platform
+hardware_preflight
 
 read_admin
 
@@ -127,6 +132,16 @@ if [[ $mode == plan || $mode == apply ]]; then
     if has_step ssh; then printf '  - Allow incoming TCP/22 from %s only.\n' "$ssh_source"; fi
   fi
   if has_step guest-agent; then printf '  - Install the QEMU agent; start it if its virtio channel exists.\n'; fi
+  if [[ ${preset_seen[hardware-amd]:-} == done ]]; then
+    printf '  - Install AMD GPU firmware, Mesa and Vulkan; use the kernel amdgpu driver.\n'
+  fi
+  if [[ ${preset_seen[hardware-nvidia]:-} == done ]]; then
+    printf '  - Install NVIDIA open modules for the installed Arch linux kernel (Turing+ GPUs).\n'
+    printf '  - Use Arch package defaults/hooks for NVIDIA; confirm console access before rebooting.\n'
+  fi
+  if [[ ${preset_seen[hardware-amd]:-} == done || ${preset_seen[hardware-nvidia]:-} == done ]]; then
+    printf '  - Reboot after confirmation, then validate GPU rendering; package checks do not test hardware.\n'
+  fi
   if has_step desktop; then
     printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
     printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'

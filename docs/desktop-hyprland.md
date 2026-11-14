@@ -14,7 +14,9 @@ sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --plan
 sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --apply
 ```
 
-Use your actual username. Add `--preset vm` on QEMU/KVM. For remote access,
+Use your actual username. On physical machines, add `--preset hardware-amd`
+or `--preset hardware-nvidia` as described in [hardware selection](hardware.md).
+Add `--preset vm` on QEMU/KVM. For remote access,
 add `--preset ssh`, a public key, and `--ssh-from IPV4` as in the
 [bootstrap guide](bootstrap.md). Complete a fresh local password login and
 sudo, then repeat the selections with `--confirm` within ten minutes, before
@@ -105,8 +107,9 @@ backend. Plain virtio can run parts of the desktop with software rendering,
 but the screen-sharing picker requires working GPU buffer allocation. Merely
 setting `accel3d=yes` does not override an explicitly selected `virtio-vga`
 device: choose `virtio-vga-gl` as well. No VM-specific rendering environment
-override is baked into the preset. Physical GPU drivers, monitor
-layouts, suspend/resume, and high-refresh performance require separate tests.
+override is baked into the preset. Physical GPU packages are selected through
+the hardware presets; driver operation, monitor layouts, suspend/resume, and
+high-refresh performance require separate tests on the target machine.
 
 Upstream references: [launching Hyprland](https://wiki.hypr.land/getting-started/master-tutorial/),
 [systemd integration](https://wiki.hypr.land/configuring/extra/systemd/),

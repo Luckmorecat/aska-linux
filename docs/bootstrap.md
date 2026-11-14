@@ -3,6 +3,7 @@
 `setup.sh` configures a booted x86-64 Arch installation. It defaults to a
 read-only preview and accepts explicit, additive presets. It does not require
 the playground VM's hostname, disk layout, or installation markers.
+Physical machines are the target; the VM is a testing playground.
 
 ## Starting point
 
@@ -42,14 +43,19 @@ disabled by omitting the preset.
 | `security` | `base` | UFW IPv4/IPv6 filtering, no inbound exceptions; with `ssh`, requires `--ssh-from IPV4` for one SSH exception |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
 | `desktop-hyprland` | `base` | Hyprland, greetd/tuigreet password login, starter configuration, audio, portals, locking, and graphical authentication |
+| `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
+| `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
 
 Use `./setup.sh --list-presets` to list them. Select more than one by repeating
 `--preset`. Dependencies and overlapping packages/steps are applied once.
 The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 
 `packages/arch-base.txt` belongs to the separate live-ISO installation phase.
-This installed-system runner uses `packages/bootstrap.txt` instead: it does not
-install a second kernel or select firmware, filesystems, or a network manager.
+This installed-system runner uses `packages/bootstrap.txt` instead. Hardware
+presets add the selected GPU stack; the runner does not choose a new kernel,
+filesystems, or a network manager. NVIDIA selection refuses systems without the
+standard `linux` package rather than installing another kernel as a dependency.
+See [hardware selection](hardware.md) for compatibility, reboot, and validation.
 See [the desktop guide](desktop-hyprland.md) for the optional Hyprland preset.
 Development, gaming, and secret-store presets are not implemented yet.
 
@@ -65,7 +71,9 @@ cd /opt/aska-linux
 sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --apply
 ```
 
-Add `--preset vm` on QEMU/KVM. No SSH key or source address is required.
+Add `--preset hardware-amd` or `--preset hardware-nvidia` for the physical GPU.
+Use `--preset vm` on QEMU/KVM; ordinary virtual graphics need neither vendor
+preset. No SSH key or source address is required.
 After apply, make a fresh local password login on another console or at the
 greeter, run `sudo -k` then `sudo -v`, and repeat the same selections with
 `--confirm` within ten minutes. Confirm before rebooting; run `--verify` after

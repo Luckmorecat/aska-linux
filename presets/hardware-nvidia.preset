@@ -1,0 +1,2 @@
+requires base
+packages presets/hardware-nvidia.txt

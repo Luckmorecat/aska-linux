@@ -1,0 +1,5 @@
+# Turing and newer GPUs, with Arch's standard linux kernel already installed.
+# nvidia-utils supplies matching userspace/firmware and distribution defaults.
+nvidia-open
+nvidia-utils
+pciutils
