@@ -1,0 +1,3 @@
+# Private regular accounts; only worker and hobby receive SSH access.
+requires base
+step accounts

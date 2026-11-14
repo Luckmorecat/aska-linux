@@ -31,6 +31,7 @@ valid authorized keys.
 
 | Preset | Dependencies | What it applies |
 | --- | --- | --- |
+| `accounts` | `base` | Private worker/hobby/gamer homes; admin-only sudo among regular users; worker/hobby public-key SSH. See [accounts](accounts.md). |
 | `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private admin home; SSH key; password-protected sudo; key-only admin SSH on port 22 |
 | `security` | `base` | UFW IPv4/IPv6 filtering and a single IPv4 source exception for SSH |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
@@ -42,8 +43,7 @@ The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 `packages/arch-base.txt` belongs to the separate live-ISO installation phase.
 This installed-system runner uses `packages/bootstrap.txt` instead: it does not
 install a second kernel or select firmware, filesystems, or a network manager.
-Additional accounts, desktop, development, gaming, and secret-store presets
-are not implemented yet.
+Desktop, development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply
 
@@ -157,12 +157,13 @@ restored the firewall just because SSH became accessible again.
 
 Rollback covers managed SSH/sudo/UFW configuration and service state. It does
 not undo package upgrades, delete created accounts, remove added public keys,
-revert an admin password, or remove generated SSH host keys. Those steps establish
-identities; retaining them avoids deleting access or data during recovery.
+revert account passwords or home permissions, or remove generated SSH host keys.
+Those steps establish identities; retaining them avoids deleting access or data during recovery.
 
 Reapplying presets is additive: installed packages are not reinstalled when
 current, keys/rules are not duplicated, and unrelated packages are not removed.
 Leaving a preset off a later command does not uninstall it or disable its service.
+Once accounts are confirmed, omitting `accounts` is refused to preserve role SSH access.
 Each apply still requires fresh access confirmation. Changing a previously
 confirmed administrator or firewall source requires a reviewed migration.
 
@@ -186,8 +187,10 @@ step firewall
 Manifest paths are relative to `packages/`. Manifests accept package names,
 blank lines, and `#` comments. The resolver rejects traversal, invalid names,
 unknown steps, symlinked files, and dependency cycles. Available steps are
-implemented explicitly in `scripts/lib/bootstrap.sh`; defining a preset does
-not allow arbitrary shell execution.
+implemented explicitly in `scripts/lib/bootstrap.sh` and `scripts/lib/accounts.sh`;
+execution orders admin, accounts, SSH, firewall, and guest integration so identities
+exist before SSH access changes. Defining a preset does not allow arbitrary shell
+execution.
 
 ## Validation
 

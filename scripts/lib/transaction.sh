@@ -126,6 +126,7 @@ confirm_transaction() {
   cp "$transaction/admin" "$state/admin"
   if has_step firewall; then cp "$transaction/ssh-source" "$state/ssh-source"; fi
   cp "$transaction/presets" "$state/presets"
+  if has_step accounts; then printf 'worker hobby gamer\n' > "$state/accounts"; fi
   rm "$state/pending"
   systemctl stop aska-bootstrap-rollback.timer
   printf 'Access confirmed; rollback cancelled and root password locked.\n'

@@ -18,7 +18,7 @@ Port 22
 
 
 class AccessPolicyTests(unittest.TestCase):
-    def verify(self, policy):
+    def verify(self, policy, accounts=False):
         program = r'''
 set -euo pipefail
 source "$1/scripts/lib/bootstrap.sh"
@@ -26,11 +26,12 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 sshd() { if [[ $1 == -T ]]; then printf '%s\n' "$POLICY"; fi; }
 admin_user=admin
 ssh_source=192.0.2.1
+if [[ $ACCOUNTS == yes ]]; then ssh_users=(admin worker hobby); fi
 verify_ssh_policy
 '''
         return subprocess.run(
             ["bash", "-c", program, "test", str(PROJECT)],
-            env={**os.environ, "POLICY": policy}, capture_output=True, text=True,
+            env={**os.environ, "POLICY": policy, "ACCOUNTS": "yes" if accounts else "no"}, capture_output=True, text=True,
         )
 
     def test_expected_policy_accepts_mixed_case_option_names(self):
@@ -47,6 +48,13 @@ verify_ssh_policy
                        POLICY + "Port 2222\n"]:
             with self.subTest(policy=policy):
                 self.assertNotEqual(self.verify(policy).returncode, 0)
+
+    def test_accounts_require_exact_ssh_allowlist(self):
+        policy = POLICY + "AllowUsers worker\nAllowUsers hobby\n"
+        self.assertEqual(self.verify(policy, accounts=True).returncode, 0)
+        for changed in [POLICY, policy + "AllowUsers gamer\n", policy + "AllowUsers worker\n"]:
+            with self.subTest(policy=changed):
+                self.assertNotEqual(self.verify(changed, accounts=True).returncode, 0)
 
     def test_unreadable_firewall_state_is_not_treated_as_empty(self):
         program = r'''

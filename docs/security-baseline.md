@@ -98,10 +98,11 @@ runner with `--preset security`. Copying only that wrapper is insufficient.
 The earlier confirmed VM firewall is adopted only when its known single SSH
 source rule matches; other existing firewall policies require review.
 
-The existing SSH configuration continues to allow only `admin`, require public
-keys, and disallow root login. Account passwords and private keys are never
-included in the scripts. Per-user secret stores, additional accounts, graphical
-locking, disk encryption, boot security, and recovery are later milestones.
+The base SSH configuration allows only `admin`; selecting the [accounts
+preset](accounts.md) also permits `worker` and `hobby`. All use public keys and
+root login remains disabled. Account passwords and private keys are never
+included in the scripts. Per-user secret stores, graphical locking, disk
+encryption, boot security, and broader recovery are later milestones.
 
 ## Verification record
 

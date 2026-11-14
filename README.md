@@ -49,8 +49,9 @@ then repeat the same preset/admin/source arguments with `--confirm` before the
 10-minute rollback expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
-system. Disk preparation and boot installation remain separate. Desktop and
-additional user-role presets are future milestones.
+system. Disk preparation and boot installation remain separate. The `accounts`
+preset adds private worker/hobby/gamer accounts and worker/hobby SSH; follow
+[the account setup guide](docs/accounts.md). Desktop presets are a later milestone.
 
 ## First milestone: VM playground
 
@@ -72,8 +73,8 @@ uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](docs/arch
 The Arch base is installed and verified: it cold-boots from its virtual disk,
 with working networking, admin SSH/sudo, and no failed systemd units. The
 [guest security baseline](docs/security-baseline.md) is also applied: UFW persists
-after reboot and permits SSH from the host. Private accounts and desktop setup
-are the next milestones.
+after reboot and permits SSH from the host. The accounts preset adds private
+worker/hobby/gamer homes, admin-only sudo, and worker/hobby SSH. Desktop setup is the next milestone.
 
 See the [bootstrap validation record](docs/bootstrap-validation.md) for the
 checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
@@ -103,6 +104,8 @@ are proposals to evaluate when their milestones arrive.
 - `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
   rollback, preset format, and tested limitations.
 - `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
+- `docs/accounts.md` — account installation flow, keys, permissions, and recovery.
+- `docs/accounts-validation.md` — role-account acceptance checks and VM evidence.
 - `docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.
 - `docs/reference/aska_linux_handoff.md` — original design context, retained as

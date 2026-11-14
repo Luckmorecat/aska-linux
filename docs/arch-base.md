@@ -115,7 +115,8 @@ uses public keys, and disables password authentication and root login. The live
 installer's root SSH bootstrap is not copied into the installed root account.
 
 Continue with the [guest security baseline](security-baseline.md). The remaining
-worker/hobby/gamer accounts and the desktop are separate steps.
+worker/hobby/gamer accounts are configured after boot using the
+[accounts preset](accounts.md); desktop setup follows separately.
 
 ## Host access and lifecycle
 

@@ -37,7 +37,7 @@ load_preset() {
       requires) dependencies+=("$value") ;;
       packages) manifests+=("$value") ;;
       step)
-        case $value in admin|ssh|firewall|guest-agent) ;; *) die "Unknown step: $value" ;; esac
+        case $value in admin|accounts|ssh|firewall|guest-agent) ;; *) die "Unknown step: $value" ;; esac
         tasks+=("$value") ;;
       *) die "Unknown directive in $name: $directive" ;;
     esac
