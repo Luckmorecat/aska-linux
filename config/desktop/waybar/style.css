@@ -1,0 +1,5 @@
+* { font-family: "DejaVu Sans"; font-size: 13px; }
+window#waybar { background: #18202b; color: #dce6ef; }
+#workspaces button { color: #dce6ef; padding: 0 8px; }
+#workspaces button.active { background: #34506b; }
+#clock, #pulseaudio, #network, #custom-lock, #custom-logout { padding: 0 12px; }

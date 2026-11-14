@@ -118,7 +118,7 @@ apply_exit 1
                 else:
                     self.assertIn("SYSTEMCTL stop aska-bootstrap-rollback.timer", result.stdout)
 
-    def run_rollback(self, failure):
+    def run_rollback(self, failure, desktop=False):
         # Exercise the exact standalone recovery body emitted by the runner.
         source = (PROJECT / "scripts/lib/transaction.sh").read_text()
         script = source.split("<<'ROLLBACK'\n", 1)[1].split("\nROLLBACK", 1)[0]
@@ -131,6 +131,10 @@ apply_exit 1
             (transaction / "existing").write_text("etc/ssh/sshd_config\n")
             (transaction / "absent").write_text("etc/sudoers.d/10-admin\n")
             (transaction / "services").write_text("sshd enabled active\nufw disabled inactive\n")
+            if desktop:
+                (transaction / "default-target").write_text("multi-user.target\n")
+                with (transaction / "services").open("a") as services:
+                    services.write("greetd disabled inactive\ngetty@tty1 enabled active\n")
             (transaction / "rollback.sh").write_text(
                 script.replace("state=/var/lib/aska", 'state="$TEST_STATE"')
             )
@@ -164,6 +168,22 @@ if name == "rm" and args[-1] == os.environ["TEST_STATE"] + "/pending":
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("systemctl restart sshd.service", trace)
         self.assertFalse(pending)
+
+    def test_desktop_rollback_restores_boot_target_and_console(self):
+        result, trace, pending = self.run_rollback("", desktop=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(trace.index("systemctl stop greetd.service"), trace.index("cp "))
+        self.assertIn("systemctl set-default multi-user.target", trace)
+        self.assertIn("systemctl disable greetd.service", trace)
+        self.assertIn("systemctl restart getty@tty1.service", trace)
+        self.assertFalse(pending)
+
+    def test_desktop_service_failure_still_restores_access_and_retains_backup(self):
+        result, trace, pending = self.run_rollback("systemctl", desktop=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("/etc/ssh/sshd_config", trace)
+        self.assertIn("systemctl restart getty@tty1.service", trace)
+        self.assertTrue(pending)
 
     def test_firewall_failure_still_restores_ssh_and_retains_backup(self):
         result, trace, pending = self.run_rollback("ufw")

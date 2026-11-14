@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run as the logging-in user, never root. Seed missing files, retain edits.
+set -euo pipefail
+(( EUID != 0 )) || { printf 'Log in as a regular user.\n' >&2; exit 1; }
+umask 077
+defaults=/etc/aska/desktop
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+while IFS= read -r -d '' source; do
+  relative=${source#"$defaults/"}
+  target=$config/$relative
+  if [[ $relative == hypr/hyprland.lua && ( -e $config/hypr/hyprland.conf || -L $config/hypr/hyprland.conf ) ]]; then
+    continue
+  fi
+  [[ ! -e $target && ! -L $target ]] || continue
+  mkdir -p -- "$(dirname -- "$target")"
+  cp --no-clobber -- "$source" "$target"
+done < <(find "$defaults" -type f -print0)
+exec start-hyprland

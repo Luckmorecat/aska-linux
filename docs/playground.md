@@ -94,7 +94,7 @@ installation and configuration; physical GPU and firmware validation comes later
 - [x] Create the VM and verify the installer boots with working networking.
 
 Arch base installation and its first disk boot are complete and verified, as
-described in [Arch base](arch-base.md). Desktop, recovery, and Secure Boot remain
+described in [Arch base](arch-base.md). Recovery and Secure Boot remain
 future milestones.
 
 ## Verified playground — 11 November 2026
@@ -156,3 +156,17 @@ Local logs, domain XML, console images, and host-specific setup scripts are in
 `.local/`, excluded from Git. The host's graphical authentication agent is
 unavailable, so privileged libvirt management currently uses sudo in a host
 terminal. The local SPICE console can be accessed without host administration.
+
+## Hyprland checkpoint — 14 November 2026
+
+The VM now boots to greetd/tuigreet password login. The optional
+`desktop-hyprland` preset supplies the desktop; see the
+[desktop guide](desktop-hyprland.md) and [validation record](desktop-validation.md).
+The primary account remains `admin`. There is no automatic login.
+
+Graphics now use `virtio-vga-gl` with 3D acceleration and an EGL headless
+renderer on the host's render device, while retaining the local SPICE console.
+Both the 3D flag and the GL device selection are required; the earlier explicit
+`virtio-vga` device prevented virgl despite the flag. The host change was applied
+with a machine-local helper; its saved definitions are in
+`.local/desktop-checkpoint/`. Do not rerun installer or disk preparation scripts.

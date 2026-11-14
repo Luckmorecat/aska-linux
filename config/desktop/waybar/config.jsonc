@@ -1,0 +1,13 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "modules-left": ["hyprland/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right": ["pulseaudio", "network", "custom/lock", "custom/logout"],
+  "clock": { "format": "{:%a %d %b  %H:%M}" },
+  "pulseaudio": { "format": "Volume {volume}%", "format-muted": "Muted" },
+  "network": { "format-ethernet": "{ifname}", "format-wifi": "{essid}", "format-disconnected": "Offline" },
+  "custom/lock": { "format": "Lock", "on-click": "hyprlock", "tooltip": false },
+  "custom/logout": { "format": "Logout", "on-click": "hyprctl dispatch 'hl.dsp.exit()'", "tooltip": false }
+}

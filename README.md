@@ -26,8 +26,8 @@ required separate maintenance account or predefined work/gaming role.
 
 Aska does not provision additional users. Add them manually if needed and choose
 their permissions explicitly. Existing users and their data are preserved.
-The current SSH baseline permits only the selected primary user. Desktop and
-login presets will use the chosen account rather than assume a fixed username.
+The current SSH baseline permits only the selected primary user. Desktop login
+uses normal local accounts without assuming a fixed username.
 
 ## Apply to an installed Arch system
 
@@ -41,14 +41,16 @@ sudo ./setup.sh --user alex --preset base --ssh-key /path/to/alex.pub --apply
 ```
 
 The `security` preset adds UFW and requires `--ssh-from IPV4`; the `vm` preset
-adds QEMU integration. Both include `base`. Test a new admin SSH login and sudo,
+adds QEMU integration. The `desktop-hyprland` preset adds password login and a
+usable desktop; see [the desktop guide](docs/desktop-hyprland.md). All include
+`base`. Test a new admin SSH login and sudo,
 then repeat the same preset/user/source arguments with `--confirm` before the
 10-minute rollback expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
 system. Disk preparation and boot installation remain separate. Only one primary
-user is managed; multi-account provisioning has been removed. Desktop presets
-are a later milestone.
+user is managed; multi-account provisioning has been removed. The Hyprland
+desktop is available as an optional preset.
 
 ## First milestone: VM playground
 
@@ -71,7 +73,9 @@ The Arch base is installed and verified: it cold-boots from its virtual disk,
 with working networking, admin SSH/sudo, and no failed systemd units. The
 [guest security baseline](docs/security-baseline.md) is also applied: UFW persists
 after reboot and permits SSH from the host. The configurable primary user has
-a private home and password-protected sudo. Desktop setup is the next milestone.
+a private home and password-protected sudo. The Hyprland desktop with
+greetd/tuigreet password login is implemented; see
+[desktop checkpoint validation](docs/desktop-validation.md).
 
 See the [bootstrap validation record](docs/bootstrap-validation.md) for the
 checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
@@ -101,6 +105,8 @@ are proposals to evaluate when their milestones arrive.
 - `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
   rollback, preset format, and tested limitations.
 - `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
+- `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
+- `docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `docs/single-user-validation.md` — configurable-user and migration checks.
 - `docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.

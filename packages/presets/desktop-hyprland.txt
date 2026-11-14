@@ -1,0 +1,26 @@
+# Official Arch packages; this configuration targets Hyprland >= 0.57.
+hyprland
+greetd
+greetd-tuigreet
+kitty
+fuzzel
+waybar
+mako
+hyprlock
+hypridle
+mate-polkit
+pipewire
+pipewire-audio
+pipewire-pulse
+pipewire-jack
+wireplumber
+rtkit
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+wl-clipboard
+grim
+polkit
+ttf-dejavu
+noto-fonts
+mesa
+xorg-xwayland

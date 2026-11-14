@@ -7,14 +7,14 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
-                  [--preset base|vm|security]... [--user NAME]
+                  [--preset base|vm|security|desktop-hyprland]... [--user NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
 
 Default: read-only plan, base preset, one sudo user named admin.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
-security and vm include base automatically. security requires --ssh-from.
+Optional presets include base automatically. security requires --ssh-from.
 Use root/sudo for apply, confirm, verify, and rollback. Apply retains pacman's
 transaction confirmation and prompts interactively if admin needs a password.
 After apply: test a NEW admin SSH login and sudo, then repeat the same preset,
@@ -24,6 +24,7 @@ USAGE
 }
 source "$project_dir/scripts/lib/presets.sh"
 source "$project_dir/scripts/lib/bootstrap.sh"
+source "$project_dir/scripts/lib/desktop.sh"
 source "$project_dir/scripts/lib/transaction.sh"
 mode=plan
 mode_set=false
@@ -41,6 +42,7 @@ while (($#)); do
     --help|-h) usage; exit 0 ;;
     --list-presets)
       printf 'base      Admin, sudo, key-only SSH, and management packages\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; requires an IPv4 SSH source address\n'
+      printf 'desktop-hyprland  Base plus Hyprland, greetd/tuigreet password login and desktop tools\n'
       exit 0 ;;
     --plan|--apply|--confirm|--verify|--rollback)
       [[ $mode_set == false ]] || die 'Select exactly one operation'
@@ -111,6 +113,11 @@ if [[ $mode == plan || $mode == apply ]]; then
     printf '  - Allow incoming TCP/22 from %s only.\n' "$ssh_source"
   fi
   if has_step guest-agent; then printf '  - Install the QEMU agent; start it if its virtio channel exists.\n'; fi
+  if has_step desktop; then
+    printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
+    printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
+    printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
+  fi
   printf '  - Back up managed configuration; arm a 10-minute access rollback.\n'
   printf '  - Lock the root password only after explicit access confirmation.\n'
   printf '  - Leave other users, homes, passwords, and sudo grants untouched.\n'
@@ -167,6 +174,7 @@ for step in "${steps[@]}"; do
     ssh) configure_ssh ;;
     firewall) configure_firewall ;;
     guest-agent) configure_guest_agent ;;
+    desktop) configure_desktop ;;
   esac
 done
 verify_setup

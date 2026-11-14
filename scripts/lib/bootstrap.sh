@@ -99,6 +99,7 @@ root_preflight() {
     [[ $ports == 22 ]] || die 'This preset supports SSH on port 22; review a custom-port migration separately'
   fi
   if has_step firewall; then firewall_preflight; fi
+  if has_step desktop; then desktop_preflight; fi
 }
 
 configure_admin() {
@@ -234,6 +235,7 @@ verify_setup() {
   if has_step guest-agent && [[ -e /dev/virtio-ports/org.qemu.guest_agent.0 ]]; then
     systemctl is-active qemu-guest-agent.service
   fi
+  if has_step desktop; then verify_desktop; fi
   printf 'Bootstrap checks passed.\n'
   printf 'Only the selected primary user is managed; other accounts and sudo grants were preserved.\n'
 }

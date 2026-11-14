@@ -50,6 +50,7 @@ begin_transaction() {
     active=$(systemctl is-active ufw.service 2>/dev/null || true)
     printf 'ufw %s %s\n' "$enabled" "$active" >> "$transaction/services"
   fi
+  if has_step desktop; then backup_desktop; fi
   printf '%s\n' "$admin_user" > "$transaction/admin"
   printf '%s\n' "$ssh_source" > "$transaction/ssh-source"
   printf '%s\n' "${selected_presets[@]}" > "$transaction/presets"
@@ -62,6 +63,10 @@ exec 9> "$state/lock"
 flock 9
 [[ -f $state/pending && $(cat "$state/pending") == "$transaction" ]] || exit 0
 restore_failed=0
+if [[ -f $transaction/default-target ]]; then
+  systemctl stop greetd.service || restore_failed=1
+  systemctl set-default "$(cat "$transaction/default-target")" || restore_failed=1
+fi
 if grep -q '^ufw ' "$transaction/services"; then
   # A broken firewall must not prevent restoration of SSH and sudo access.
   ufw --force disable || restore_failed=1

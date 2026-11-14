@@ -1,0 +1,115 @@
+# Hyprland desktop with password login
+
+`desktop-hyprland` adds a local desktop to the installed Arch bootstrap. It
+depends on `base`, uses the chosen primary administrator, and creates no extra
+human accounts. The existing base still requires a public SSH key. Local
+password login does not enable password authentication over SSH.
+
+## Install
+
+From the target's source checkout, add the desktop to your existing selections:
+
+```sh
+sudo ./setup.sh --user alex --preset security --preset desktop-hyprland \
+  --ssh-from 192.168.122.1 --plan
+sudo ./setup.sh --user alex --preset security --preset desktop-hyprland \
+  --ssh-from 192.168.122.1 --apply
+```
+
+Use your actual username and trusted SSH source. Add `--preset vm` on QEMU/KVM.
+For a newly created primary user, supply `--ssh-key /path/to/alex.pub` as in the
+[bootstrap guide](bootstrap.md). Complete a fresh SSH login and password-required
+sudo, then repeat the selections with `--confirm` within ten minutes, before
+rebooting. Use `--verify` afterward. Configuration verification does not replace
+testing password login and rendering at the VM or physical console.
+
+The package manifest selects official Arch packages, with Hyprland >= 0.57 for
+Lua configuration. Apply performs a full Arch upgrade. It refuses an enabled
+competing display manager or a customized unmanaged greetd configuration.
+It enables greetd on tty1 and selects `graphical.target` for subsequent boots.
+Reapplication does not restart a running desktop.
+
+## Login and daily use
+
+At boot, tuigreet displays the local username/password prompt. Enter your
+Linux account credentials. Remembering the last username does not bypass the
+password. There is no `initial_session` or automatic login.
+
+greetd authenticates through the distribution's PAM stack and starts
+`/usr/local/bin/aska-hyprland` as the authenticated user. The launcher seeds
+missing personal configuration and executes `start-hyprland`. Hyprland provides
+its native systemd graphical-session integration; UWSM is not required.
+
+| Shortcut | Action |
+| --- | --- |
+| Super + Enter | Kitty terminal |
+| Super + D | Fuzzel application launcher |
+| Super + Q | Close focused window |
+| Super + arrows | Move focus |
+| Super + 1…0 | Switch workspaces |
+| Super + Shift + 1…0 | Move a window to a workspace |
+| Super + F | Toggle fullscreen |
+| Super + V | Toggle floating |
+| Super + mouse drag | Move with left button; resize with right button |
+| Super + L | Lock with Hyprlock |
+| Super + Shift + E | Log out and return to tuigreet |
+
+Super is usually the Windows key. The bar also provides Lock and Logout.
+Logout closes the desktop session; save your work first. The initial keyboard
+layout is US. Change `input.kb_layout` in your personal Hyprland configuration
+for another layout. The console login layout is configured separately by Arch.
+
+Hypridle requests a lock after five minutes of inactivity and before suspend.
+Unlock uses the same account password. Suspend/resume requires hardware-specific
+verification. PipeWire/WirePlumber provide audio; Mako provides notifications;
+Hyprland and GTK portal backends handle screen sharing and file dialogs.
+
+The MATE polkit agent provides graphical password prompts without installing
+the MATE desktop. `/etc/polkit-1/rules.d/40-aska-admin.rules` identifies the
+selected primary user for actions requiring administrator authentication. It
+does not automatically approve actions or grant every local user sudo. Normal
+distribution rules for active local users still apply to actions such as power
+management. Existing custom polkit rules may change effective authorization.
+
+## Configuration and additional users
+
+Root-owned starter files live under `/etc/aska/desktop`; their sources are in
+`config/desktop/`. On first Aska login, each regular user receives missing files
+under `${XDG_CONFIG_HOME:-$HOME/.config}`. Copying runs as that user with a private
+umask. Existing files and symlinks are retained, and an existing
+`hypr/hyprland.conf` prevents a new Lua file from shadowing it.
+
+Your copies belong to you. Reapplying updates system starter files, not personal
+copies. Review and copy newer defaults manually if desired. Missing files are
+seeded again on a subsequent Aska login. The agent's user service is started by
+the default Hyprland configuration and stops with the graphical session.
+
+Additional manually created users with a usable password and login shell can
+use the same greeter and receive their own starter files. They gain neither
+sudo nor SSH access from this preset. Greeter session selection can also launch
+the distribution's stock Hyprland session, which bypasses Aska's seed launcher;
+keep the default Aska command for normal first login.
+
+## Recovery and hardware
+
+Keep SSH access available during initial desktop testing. A separate text
+console (for example Ctrl+Alt+F2) also allows password login. Pending apply can
+be restored with `sudo ./setup.sh --rollback`: it restores managed desktop
+system files, the previous boot target, and login service states along with
+the access baseline. It stops the graphical session. Installed packages and
+personal files are retained. After confirmation, changes require a new reviewed
+apply or manual recovery; rollback is for pending transactions.
+
+Accelerated graphics are recommended for a usable physical desktop and VM.
+The playground uses `virtio-vga-gl` with 3D acceleration and an EGL render
+backend. Plain virtio can run parts of the desktop with software rendering,
+but the screen-sharing picker requires working GPU buffer allocation. Merely
+setting `accel3d=yes` does not override an explicitly selected `virtio-vga`
+device: choose `virtio-vga-gl` as well. No VM-specific rendering environment
+override is baked into the preset. Physical GPU drivers, monitor
+layouts, suspend/resume, and high-refresh performance require separate tests.
+
+Upstream references: [launching Hyprland](https://wiki.hypr.land/getting-started/master-tutorial/),
+[systemd integration](https://wiki.hypr.land/configuring/extra/systemd/),
+[tuigreet](https://github.com/tuigreet/tuigreet), and
+[desktop integration](https://wiki.hypr.land/useful-utilities/must-have/).

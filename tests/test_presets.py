@@ -114,6 +114,20 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "selected=" + expected)
 
+    def test_desktop_resolves_base_and_deduplicates_with_other_presets(self):
+        shutil.rmtree(self.root)
+        shutil.copytree(PROJECT / "presets", self.root / "presets")
+        shutil.copytree(PROJECT / "packages", self.root / "packages")
+        result = self.resolve("desktop-hyprland", "security", "vm", "desktop-hyprland")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("presets=base desktop-hyprland security vm\n", result.stdout)
+        self.assertIn("steps=admin ssh desktop firewall guest-agent\n", result.stdout)
+        package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
+        packages = package_line.removeprefix("packages=").split()
+        self.assertEqual(packages.count("greetd"), 1)
+        self.assertEqual(packages.count("hyprland"), 1)
+        self.assertIn("greetd-tuigreet", packages)
+
     def test_cli_rejects_ambiguous_or_unsafe_arguments(self):
         arguments = [
             ["--apply", "--plan"], ["--admin", "root"], ["--preset", "../base"],

@@ -37,6 +37,7 @@ valid authorized keys.
 | `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private primary-user home; SSH key; password-protected sudo; key-only primary-user SSH on port 22 |
 | `security` | `base` | UFW IPv4/IPv6 filtering and a single IPv4 source exception for SSH |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
+| `desktop-hyprland` | `base` | Hyprland, greetd/tuigreet password login, starter configuration, audio, portals, locking, and graphical authentication |
 
 Use `./setup.sh --list-presets` to list them. Select more than one by repeating
 `--preset`. Dependencies and overlapping packages/steps are applied once.
@@ -45,7 +46,8 @@ The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 `packages/arch-base.txt` belongs to the separate live-ISO installation phase.
 This installed-system runner uses `packages/bootstrap.txt` instead: it does not
 install a second kernel or select firmware, filesystems, or a network manager.
-Desktop, development, gaming, and secret-store presets are not implemented yet.
+See [the desktop guide](desktop-hyprland.md) for the optional Hyprland preset.
+Development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply
 
@@ -157,7 +159,10 @@ its scheduled attempt. Repair the reported problem from a console and rerun
 transient timer no longer exists. Do not assume that an incomplete recovery
 restored the firewall just because SSH became accessible again.
 
-Rollback covers managed SSH/sudo/UFW configuration and service state. It does
+Rollback covers managed SSH/sudo/UFW configuration and service state. When the
+desktop is selected it also restores desktop system files, the previous default
+boot target, and greetd/tty1 service states. It ends the graphical session during
+recovery. Per-user desktop files seeded at login are retained. It does
 not undo package upgrades, delete created accounts, remove added public keys,
 revert account passwords or home permissions, or remove generated SSH host keys.
 Those steps establish identities; retaining them avoids deleting access or data during recovery.
