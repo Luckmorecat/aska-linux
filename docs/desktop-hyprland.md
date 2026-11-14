@@ -24,10 +24,55 @@ rebooting. Use `--verify` afterward. Configuration verification does not replace
 testing password login and rendering at the VM or physical console.
 
 The package manifest selects official Arch packages, with Hyprland >= 0.57 for
-Lua configuration. Apply performs a full Arch upgrade. It refuses an enabled
+Lua configuration. Google Chrome Stable is downloaded directly from Google's
+official Linux repository and repackaged for pacman using Aska's local recipe.
+No AUR code is downloaded or executed. Google supplies DEB/RPM packages, not
+an official Arch package; this is an Aska package containing Google's binaries.
+
+Before extracting anything, the installer verifies the repository signature
+against Google's pinned active primary key
+`EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796`, then checks the package index and
+DEB against the sizes and SHA256 hashes in the signed metadata. A different
+primary key, invalid signature, changed download, or repository metadata older
+than 30 days fails installation. Signing subkeys certified by the pinned key
+can rotate normally. See [Google's signing-key documentation](https://www.google.com/linuxrepositories/).
+
+When Chrome is missing, apply installs build/verification tools and runtime
+dependencies from official Arch repositories. Packaging runs as a temporary
+locked system user with no sudo access; `pacman -U` installs the result. Google's
+browser files, launcher, and desktop entry are preserved, with binary stripping
+disabled. Aska omits Debian updater/repository integration, adds icon locations
+and a command symlink, and records the source URL, version, SHA256, and signing
+fingerprint in `/usr/share/doc/google-chrome/aska-source.json`.
+This happens before
+the ten-minute access rollback timer starts. Build files and the temporary user
+are removed afterward; build tools and installed packages remain. An existing
+`google-chrome` installation is retained; it is not retroactively authenticated.
+Run the helper below explicitly to replace a prior AUR installation with a
+fresh Google-verified package.
+
+Apply performs a full Arch upgrade. It refuses an enabled
 competing display manager or a customized unmanaged greetd configuration.
 It enables greetd on tty1 and selects `graphical.target` for subsequent boots.
 Reapplication does not restart a running desktop.
+
+Chrome is the default for HTTP/HTTPS links and HTML files in new profiles,
+through the seeded `mimeapps.list`. Existing personal MIME settings are
+preserved. To switch an existing profile, run these commands as that user
+inside the desktop session:
+
+```sh
+xdg-settings set default-web-browser google-chrome.desktop
+xdg-mime default google-chrome.desktop text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https
+xdg-settings get default-web-browser
+xdg-open https://www.google.com
+```
+
+Chrome updates are separate from `pacman -Syu`. After confirming any pending
+setup, run `sudo bash scripts/install-google-chrome.sh` from the source checkout
+to verify and install the latest Google version, then relaunch Chrome. The same
+helper can install Chrome independently on an existing Arch desktop. It does
+not change personal browser preferences.
 
 ## Login and daily use
 

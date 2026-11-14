@@ -45,7 +45,8 @@ sudo ./setup.sh --user alex --preset base --apply
 The `security` preset adds UFW with no inbound exceptions. Add `--preset ssh`
 and a public key for remote access; combining SSH with security requires
 `--ssh-from IPV4`. The `vm` preset adds QEMU integration. The `desktop-hyprland` preset adds password login and a
-usable desktop; see [the desktop guide](docs/desktop-hyprland.md). All include
+usable desktop with Google Chrome as the default browser for new profiles;
+see [the desktop guide](docs/desktop-hyprland.md) for verified Google downloads and updates. All include
 `base`. Add `hardware-amd` or `hardware-nvidia` for the machine's GPU; see
 [hardware selection and validation](docs/hardware.md). Test a new local password
 login and sudo (also a new SSH login when selected), then repeat the same

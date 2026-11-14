@@ -1,0 +1,14 @@
+# Official Arch build/verification tools and Chrome runtime dependencies.
+base-devel
+curl
+gnupg
+python
+alsa-lib
+gtk3
+libcups
+libxss
+libxtst
+nss
+ttf-liberation
+xdg-utils
+vulkan-icd-loader

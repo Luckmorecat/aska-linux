@@ -144,6 +144,12 @@ if [[ $mode == plan || $mode == apply ]]; then
   fi
   if has_step desktop; then
     printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
+    if ! pacman -Q google-chrome >/dev/null 2>&1; then
+      printf '  - Download Chrome from Google; verify Google-signed metadata and the package SHA256.\n'
+      printf '  - Repackage as a temporary unprivileged user and install with pacman -U.\n'
+      printf '  - Install build/verification tools and Chrome dependencies from official Arch repositories.\n'
+    fi
+    printf '  - Default new desktop profiles to Google Chrome for web links and HTML.\n'
     printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
     printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
   fi
@@ -194,6 +200,10 @@ esac
 [[ ! -e $state/pending ]] || die 'An apply is pending; confirm it or run --rollback'
 root_preflight
 pacman -Syu --needed "${packages[@]}"
+# Download/verification/packaging can take longer than the access rollback window.
+if has_step desktop && ! pacman -Q google-chrome >/dev/null 2>&1; then
+  bash "$project_dir/scripts/install-google-chrome.sh"
+fi
 # Recheck package-dependent conflicts after the transaction, before policy changes.
 root_preflight
 begin_transaction

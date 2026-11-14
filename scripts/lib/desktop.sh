@@ -103,6 +103,7 @@ configure_desktop() {
 }
 
 verify_desktop() {
+  pacman -Q google-chrome || die 'Google Chrome is not installed'
   cmp -s <(desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
   cmp -s <(desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
   cmp -s "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'

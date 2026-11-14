@@ -50,6 +50,20 @@ class DesktopSeedTests(unittest.TestCase):
         self.assertFalse((self.config / 'hypr/hyprland.lua').exists())
         self.assertEqual(legacy.read_text(), '# personal Hyprlang config\n')
 
+    def test_chrome_defaults_are_seeded_without_overwriting_user_choices(self):
+        import configparser
+        self.run_session()
+        mimeapps = self.config / 'mimeapps.list'
+        config = configparser.ConfigParser()
+        config.read(mimeapps)
+        for mime in ['text/html', 'application/xhtml+xml',
+                     'x-scheme-handler/http', 'x-scheme-handler/https']:
+            self.assertEqual(config['Default Applications'][mime], 'google-chrome.desktop;')
+        personal = '[Default Applications]\nx-scheme-handler/https=firefox.desktop;\n'
+        mimeapps.write_text(personal)
+        self.run_session()
+        self.assertEqual(mimeapps.read_text(), personal)
+
     def test_existing_and_dangling_symlinks_are_preserved(self):
         (self.config / 'hypr').mkdir(parents=True)
         destination = self.root / 'personal'

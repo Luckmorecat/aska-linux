@@ -24,3 +24,4 @@ ttf-dejavu
 noto-fonts
 mesa
 xorg-xwayland
+xdg-utils

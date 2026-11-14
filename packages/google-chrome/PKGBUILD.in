@@ -1,0 +1,30 @@
+# Aska packaging of Google's authenticated binary distribution. No AUR code.
+pkgname=google-chrome
+pkgver=@VERSION@
+pkgrel=@REVISION@.1
+pkgdesc='Google Chrome Stable, verified against Google-signed repository metadata'
+arch=('x86_64')
+url='https://www.google.com/chrome/'
+license=('custom')
+depends=('alsa-lib' 'gtk3' 'libcups' 'libxss' 'libxtst' 'nss'
+         'ttf-liberation' 'xdg-utils' 'curl' 'vulkan-icd-loader')
+options=('!strip' '!debug' '!emptydirs')
+source=('chrome.deb')
+noextract=('chrome.deb')
+sha256sums=('@SHA256@')
+
+package() {
+    set -o pipefail
+    # Preserve Google's binaries, resources, launcher and desktop file.
+    bsdtar -xOf "$srcdir/chrome.deb" data.tar.xz | bsdtar -xf - -C "$pkgdir"
+    # Debian repository/update integration is inapplicable to pacman.
+    rm -rf "$pkgdir/etc" "$pkgdir/opt/google/chrome/cron"
+    install -d "$pkgdir/usr/bin"
+    ln -s /opt/google/chrome/google-chrome "$pkgdir/usr/bin/google-chrome"
+    for size in 16 24 32 48 64 128 256; do
+        install -Dm644 "$pkgdir/opt/google/chrome/product_logo_$size.png" \
+            "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/google-chrome.png"
+    done
+    install -Dm644 "$startdir/aska-source.json" \
+        "$pkgdir/usr/share/doc/google-chrome/aska-source.json"
+}

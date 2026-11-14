@@ -42,7 +42,7 @@ disabled by omitting the preset.
 | `ssh` | `base` | OpenSSH, public key, key-only primary-user SSH on port 22; no root SSH |
 | `security` | `base` | UFW IPv4/IPv6 filtering, no inbound exceptions; with `ssh`, requires `--ssh-from IPV4` for one SSH exception |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
-| `desktop-hyprland` | `base` | Hyprland, greetd/tuigreet password login, starter configuration, audio, portals, locking, and graphical authentication |
+| `desktop-hyprland` | `base` | Hyprland, greetd/tuigreet password login, Google Chrome (verified Google download), starter configuration, audio, portals, locking, and graphical authentication |
 | `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
 | `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
 
