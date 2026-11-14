@@ -64,8 +64,10 @@ mounted with `umask=0077`. No swap was configured in this milestone.
    `/mnt`, then run `scripts/guest/partition-vm.sh --erase-empty-vm-disk`.
    The script refuses to proceed outside the Arch live KVM environment, without
    UEFI, with a mounted target, or if `/dev/vda` is not a blank 80 GiB disk.
-3. Run `scripts/guest/install-base.sh --preset vm`. It checks the mounted root and EFI
-   partition against the guest partition UUIDs, uses `pacstrap -K` with
+3. Run `scripts/guest/install-base.sh --preset vm --user alex`. Choose your
+   desired primary username (`admin` remains the default if omitted). It checks
+   the mounted root and EFI partition against the guest partition UUIDs, uses
+   `pacstrap -K` with
    `packages/arch-base.txt` plus `packages/presets/vm.txt`, and generates
    `/mnt/etc/fstab`. Omitting `--preset vm` installs only the common base.
 4. Review fstab, then run:
@@ -76,7 +78,8 @@ mounted with `umask=0077`. No swap was configured in this milestone.
 
    This is the copy of `scripts/guest/configure-base.sh` staged by the preceding
    step. It checks a target marker before configuring the new root filesystem.
-5. Set the `admin` password interactively using `arch-chroot /mnt passwd admin`.
+5. Set the chosen user's password interactively, for example
+   `arch-chroot /mnt passwd alex`.
    The password is entered in a terminal and is never stored by the host scripts.
 6. Sync and unmount the target, shut down the installer, then cold-boot the VM
    using its disk-only persistent definition. No installation media is attached
@@ -108,15 +111,17 @@ The installer writes the standard fallback EFI loader as well, enabling a
 disk-only first boot without depending on an installer-created firmware entry.
 Serial-console output is enabled alongside the graphical console.
 
-The sole regular user created at this stage is `admin`, with a private `0700`
-home and a dedicated public SSH key. `/etc/sudoers.d/10-admin` grants admin sudo
-with a password. The root password is locked. Installed SSH permits only admin,
-uses public keys, and disables password authentication and root login. The live
+The sole regular user created at this stage is the selected `--user` (the
+original playground used `admin`). The installer stages that choice in
+`/etc/aska-install-user`; configuration validates it before changing the system.
+The user receives a private `0700` home, a public SSH key, and a dedicated
+`/etc/sudoers.d/10-NAME` rule granting password-required sudo. The root password
+is locked. Installed SSH permits only the chosen user, uses public keys, and disables password authentication and root login. The live
 installer's root SSH bootstrap is not copied into the installed root account.
 
-Continue with the [guest security baseline](security-baseline.md). The remaining
-worker/hobby/gamer accounts are configured after boot using the
-[accounts preset](accounts.md); desktop setup follows separately.
+Continue with the [guest security baseline](security-baseline.md), repeating
+`--user NAME` for the selected account. Additional users are created manually
+only if needed; desktop setup follows separately.
 
 ## Host access and lifecycle
 

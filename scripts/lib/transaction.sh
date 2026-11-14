@@ -126,7 +126,9 @@ confirm_transaction() {
   cp "$transaction/admin" "$state/admin"
   if has_step firewall; then cp "$transaction/ssh-source" "$state/ssh-source"; fi
   cp "$transaction/presets" "$state/presets"
-  if has_step accounts; then printf 'worker hobby gamer\n' > "$state/accounts"; fi
+  # Retire metadata from the removed fixed-role preset only after new access
+  # is confirmed. Rollback before confirmation retains the previous metadata.
+  rm -f "$state/accounts"
   rm "$state/pending"
   systemctl stop aska-bootstrap-rollback.timer
   printf 'Access confirmed; rollback cancelled and root password locked.\n'

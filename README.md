@@ -18,19 +18,16 @@ setup steps. The first target is a VM playground; physical hardware comes later.
   and development toolchains.
 - Design updates, recovery, backups, and boot security alongside the system.
 
-## Intended account model
+## Account model
 
-| Account | Purpose | Privilege |
-| --- | --- | --- |
-| `admin` | System maintenance and shared packages | Only account with sudo |
-| `worker` | Professional development and work data | Regular user; private home |
-| `hobby` | Personal projects | Regular user; private home |
-| `gamer` | Gaming | Regular user; private home |
+Start with one regular primary user, chosen with `--user NAME` (`admin` if
+omitted). That user has a private home and password-protected sudo; there is no
+required separate maintenance account or predefined work/gaming role.
 
-The intended workflow is graphical login to `gamer` with concurrent SSH access
-to `worker`. Prefer mise for development tools, with per-user configuration and
-project-specific versions. Separate accounts share a kernel; stronger isolation
-for untrusted software remains a design question.
+Aska does not provision additional users. Add them manually if needed and choose
+their permissions explicitly. Existing users and their data are preserved.
+The current SSH baseline permits only the selected primary user. Desktop and
+login presets will use the chosen account rather than assume a fixed username.
 
 ## Apply to an installed Arch system
 
@@ -39,19 +36,19 @@ booting Arch. Copy the complete source repository and prepare the administrator'
 public SSH key. Preview is the default; application requires an explicit flag:
 
 ```sh
-./setup.sh --preset base --ssh-key /path/to/admin.pub --plan
-sudo ./setup.sh --preset base --ssh-key /path/to/admin.pub --apply
+./setup.sh --user alex --preset base --ssh-key /path/to/alex.pub --plan
+sudo ./setup.sh --user alex --preset base --ssh-key /path/to/alex.pub --apply
 ```
 
 The `security` preset adds UFW and requires `--ssh-from IPV4`; the `vm` preset
 adds QEMU integration. Both include `base`. Test a new admin SSH login and sudo,
-then repeat the same preset/admin/source arguments with `--confirm` before the
+then repeat the same preset/user/source arguments with `--confirm` before the
 10-minute rollback expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
-system. Disk preparation and boot installation remain separate. The `accounts`
-preset adds private worker/hobby/gamer accounts and worker/hobby SSH; follow
-[the account setup guide](docs/accounts.md). Desktop presets are a later milestone.
+system. Disk preparation and boot installation remain separate. Only one primary
+user is managed; multi-account provisioning has been removed. Desktop presets
+are a later milestone.
 
 ## First milestone: VM playground
 
@@ -73,8 +70,8 @@ uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](docs/arch
 The Arch base is installed and verified: it cold-boots from its virtual disk,
 with working networking, admin SSH/sudo, and no failed systemd units. The
 [guest security baseline](docs/security-baseline.md) is also applied: UFW persists
-after reboot and permits SSH from the host. The accounts preset adds private
-worker/hobby/gamer homes, admin-only sudo, and worker/hobby SSH. Desktop setup is the next milestone.
+after reboot and permits SSH from the host. The configurable primary user has
+a private home and password-protected sudo. Desktop setup is the next milestone.
 
 See the [bootstrap validation record](docs/bootstrap-validation.md) for the
 checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
@@ -85,7 +82,7 @@ checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
    installer VM.
 2. Install a bootable Arch base; verify networking and administrative access.
 3. Apply the guest firewall and verify administrative access after reboot.
-4. Implement private accounts, admin-only sudo, and SSH access.
+4. Verify one configurable primary user, private home, sudo, and SSH access.
 5. Add Hyprland and the supporting desktop components in small increments.
 6. Add development and gaming selections independently.
 7. Test updates, rollback, backup restoration, and boot security.
@@ -104,8 +101,7 @@ are proposals to evaluate when their milestones arrive.
 - `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
   rollback, preset format, and tested limitations.
 - `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
-- `docs/accounts.md` — account installation flow, keys, permissions, and recovery.
-- `docs/accounts-validation.md` — role-account acceptance checks and VM evidence.
+- `docs/single-user-validation.md` — configurable-user and migration checks.
 - `docs/security-baseline.md` — guest firewall policy, safe application, and
   verification before and after reboot.
 - `docs/reference/aska_linux_handoff.md` — original design context, retained as

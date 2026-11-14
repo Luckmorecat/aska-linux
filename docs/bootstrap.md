@@ -18,12 +18,15 @@ the source files directly does not require Git beforehand. The bootstrap
 installs Git for subsequent maintenance.
 
 Bring the **public** SSH key for the future administrator, for example at
-`/root/admin.pub`. Keep its private key on the client. Supported inputs are one
+`/root/alex.pub`. Keep its private key on the client. Supported inputs are one
 plain Ed25519, RSA, or ECDSA public key, without authorized_keys options.
 
-The default administrator is `admin`. Use `--admin NAME` consistently to choose
-another regular account. Existing accounts must have `/home/NAME` and a login
-shell. Existing authorized keys are retained; a supplied key is added once.
+Use `--user NAME` consistently to choose your primary regular account, which
+receives password-protected sudo. The default name is `admin`; a separate
+maintenance account is not required. `--admin` remains a compatibility alias.
+The runner creates or reuses only this one user and does not manage additional
+users, their groups, or their sudo grants. Existing accounts must have
+`/home/NAME` and a login shell. Existing authorized keys are retained; a supplied key is added once.
 Without `--ssh-key`, an existing administrator must already have readable,
 valid authorized keys.
 
@@ -31,8 +34,7 @@ valid authorized keys.
 
 | Preset | Dependencies | What it applies |
 | --- | --- | --- |
-| `accounts` | `base` | Private worker/hobby/gamer homes; admin-only sudo among regular users; worker/hobby public-key SSH. See [accounts](accounts.md). |
-| `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private admin home; SSH key; password-protected sudo; key-only admin SSH on port 22 |
+| `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private primary-user home; SSH key; password-protected sudo; key-only primary-user SSH on port 22 |
 | `security` | `base` | UFW IPv4/IPv6 filtering and a single IPv4 source exception for SSH |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
 
@@ -56,7 +58,7 @@ supported by this first version.
 
 ```sh
 cd /opt/aska-linux
-./setup.sh --preset security --ssh-key /root/admin.pub \
+./setup.sh --user alex --preset security --ssh-key /root/alex.pub \
   --ssh-from 192.168.122.1 --plan
 ```
 
@@ -71,7 +73,7 @@ After reviewing the preview, run the same selections with `--apply` as root,
 or use sudo when operating as an existing administrator:
 
 ```sh
-./setup.sh --preset security --ssh-key /root/admin.pub \
+./setup.sh --user alex --preset security --ssh-key /root/alex.pub \
   --ssh-from 192.168.122.1 --apply
 ```
 
@@ -107,10 +109,10 @@ clock; keep the machine awake during confirmation. Reboot discards the timer.
 From a separate client connection, log in using the selected admin and the
 matching private SSH key. Disable connection multiplexing for this test so an
 old connection cannot hide a broken new login. Run `sudo -v` with the admin
-password, then confirm using the same preset/admin/source arguments:
+password, then confirm using the same preset/user/source arguments:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --preset security \
+sudo /opt/aska-linux/setup.sh --user alex --preset security \
   --ssh-from 192.168.122.1 --confirm
 ```
 
@@ -124,7 +126,7 @@ it cannot prove possession of the private key by itself.
 does not survive reboot. Once confirmed, reboot, reconnect, and verify:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --preset security \
+sudo /opt/aska-linux/setup.sh --user alex --preset security \
   --ssh-from 192.168.122.1 --verify
 ```
 
@@ -163,7 +165,6 @@ Those steps establish identities; retaining them avoids deleting access or data 
 Reapplying presets is additive: installed packages are not reinstalled when
 current, keys/rules are not duplicated, and unrelated packages are not removed.
 Leaving a preset off a later command does not uninstall it or disable its service.
-Once accounts are confirmed, omitting `accounts` is refused to preserve role SSH access.
 Each apply still requires fresh access confirmation. Changing a previously
 confirmed administrator or firewall source requires a reviewed migration.
 
@@ -187,10 +188,8 @@ step firewall
 Manifest paths are relative to `packages/`. Manifests accept package names,
 blank lines, and `#` comments. The resolver rejects traversal, invalid names,
 unknown steps, symlinked files, and dependency cycles. Available steps are
-implemented explicitly in `scripts/lib/bootstrap.sh` and `scripts/lib/accounts.sh`;
-execution orders admin, accounts, SSH, firewall, and guest integration so identities
-exist before SSH access changes. Defining a preset does not allow arbitrary shell
-execution.
+implemented explicitly in `scripts/lib/bootstrap.sh`; defining a preset does
+not allow arbitrary shell execution.
 
 ## Validation
 
@@ -204,7 +203,7 @@ On 11 November 2026 the playground verified non-root preview, unchanged managed
 file hashes/service state after root preview, disposable fresh-account creation
 and cleanup, apply, explicit rollback restoring all saved hashes/service states,
 automatic restoration after a controlled failure,
-reapplication, a fresh admin SSH/sudo confirmation, and successful verification
+reapplication, a fresh primary-user SSH/sudo confirmation, and successful verification
 after reboot. One public key and one UFW user rule remained, with no pending
 rollback or failed systemd units. These are VM integration tests; an independent
 physical-machine installation remains untested.
@@ -214,3 +213,19 @@ Local evidence is excluded from Git in `.local/bootstrap-*.txt`.
 The [14 November checkpoint and repeatable validation procedure](bootstrap-validation.md)
 cover the independent clean-image test, real timer expiry, kernel upgrades,
 failure recovery, conflict refusal, and the expanded automated regression suite.
+
+## Migrating from the removed accounts preset
+
+The fixed-role `accounts` preset and its role-key options have been removed.
+Use the same previously confirmed primary user with `--user NAME`, and select
+only `base`, `security`, and/or `vm`. A new apply replaces the managed SSH
+allowlist with that primary user only. The preview reports this policy change.
+Confirm from a fresh primary-user SSH connection after testing sudo. Confirmation
+retires the old accounts marker; rollback before confirmation restores the old
+SSH policy and leaves that marker intact.
+
+Existing extra users, homes, passwords, groups, keys, and unrelated sudo rules
+are preserved. The bootstrap neither deletes them nor enforces a global limit
+on user/admin counts. Future users are managed manually. The existing base
+preset still enables SSH and requires a public key; separating local-only setup
+from SSH is outside this account refactor.

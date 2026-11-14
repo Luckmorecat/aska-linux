@@ -18,20 +18,19 @@ Port 22
 
 
 class AccessPolicyTests(unittest.TestCase):
-    def verify(self, policy, accounts=False):
+    def verify(self, policy, user="admin"):
         program = r'''
 set -euo pipefail
 source "$1/scripts/lib/bootstrap.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 sshd() { if [[ $1 == -T ]]; then printf '%s\n' "$POLICY"; fi; }
-admin_user=admin
+admin_user=$PRIMARY_USER
 ssh_source=192.0.2.1
-if [[ $ACCOUNTS == yes ]]; then ssh_users=(admin worker hobby); fi
 verify_ssh_policy
 '''
         return subprocess.run(
             ["bash", "-c", program, "test", str(PROJECT)],
-            env={**os.environ, "POLICY": policy, "ACCOUNTS": "yes" if accounts else "no"}, capture_output=True, text=True,
+            env={**os.environ, "POLICY": policy, "PRIMARY_USER": user}, capture_output=True, text=True,
         )
 
     def test_expected_policy_accepts_mixed_case_option_names(self):
@@ -49,12 +48,13 @@ verify_ssh_policy
             with self.subTest(policy=policy):
                 self.assertNotEqual(self.verify(policy).returncode, 0)
 
-    def test_accounts_require_exact_ssh_allowlist(self):
-        policy = POLICY + "AllowUsers worker\nAllowUsers hobby\n"
-        self.assertEqual(self.verify(policy, accounts=True).returncode, 0)
-        for changed in [POLICY, policy + "AllowUsers gamer\n", policy + "AllowUsers worker\n"]:
-            with self.subTest(policy=changed):
-                self.assertNotEqual(self.verify(changed, accounts=True).returncode, 0)
+    def test_ssh_policy_uses_only_the_selected_primary_user(self):
+        policy = POLICY.replace("AllowUsers admin", "AllowUsers alex")
+        result = self.verify(policy, user="alex")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(self.verify(POLICY, user="alex").returncode, 0)
+        for extra in ["AllowUsers admin\n", "AllowUsers other\n", "AllowUsers alex other\n"]:
+            self.assertNotEqual(self.verify(policy + extra, user="alex").returncode, 0)
 
     def test_unreadable_firewall_state_is_not_treated_as_empty(self):
         program = r'''
@@ -127,6 +127,7 @@ apply_exit 1
             transaction = root / "backups/apply.test"
             transaction.mkdir(parents=True)
             (root / "pending").write_text(str(transaction) + "\n")
+            (root / "accounts").write_text("legacy account metadata\n")
             (transaction / "existing").write_text("etc/ssh/sshd_config\n")
             (transaction / "absent").write_text("etc/sudoers.d/10-admin\n")
             (transaction / "services").write_text("sshd enabled active\nufw disabled inactive\n")
@@ -155,6 +156,7 @@ if name == "rm" and args[-1] == os.environ["TEST_STATE"] + "/pending":
                 env={**os.environ, "PATH": str(root) + ":" + os.environ["PATH"],
                      "TEST_STATE": str(root), "TEST_TRACE": str(trace), "TEST_FAIL": failure},
             )
+            self.assertEqual((root / "accounts").read_text(), "legacy account metadata\n")
             return result, trace.read_text(), (root / "pending").exists()
 
     def test_success_clears_pending_after_restoring_services(self):

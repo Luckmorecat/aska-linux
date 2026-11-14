@@ -94,8 +94,8 @@ installation and configuration; physical GPU and firmware validation comes later
 - [x] Create the VM and verify the installer boots with working networking.
 
 Arch base installation and its first disk boot are complete and verified, as
-described in [Arch base](arch-base.md). The full account model, desktop, recovery
-stack, and Secure Boot remain future milestones.
+described in [Arch base](arch-base.md). Desktop, recovery, and Secure Boot remain
+future milestones.
 
 ## Verified playground — 11 November 2026
 

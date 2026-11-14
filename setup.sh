@@ -7,15 +7,16 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
-                  [--preset base|vm|security|accounts]... [--admin USER]
+                  [--preset base|vm|security]... [--user NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
-                  [--worker-key /path/to/worker.pub] [--hobby-key /path/to/hobby.pub]
        ./setup.sh --list-presets
 
-Default: read-only plan, base preset, admin account named admin.
-security, vm, and accounts include base automatically. security requires --ssh-from.
+Default: read-only plan, base preset, one sudo user named admin.
+Choose your primary account with --user NAME; --admin is a compatibility alias.
+Additional users are created and managed manually, outside this bootstrap.
+security and vm include base automatically. security requires --ssh-from.
 Use root/sudo for apply, confirm, verify, and rollback. Apply retains pacman's
-transaction confirmation and prompts interactively if an account needs a password.
+transaction confirmation and prompts interactively if admin needs a password.
 After apply: test a NEW admin SSH login and sudo, then repeat the same preset,
 admin and SSH-source arguments with --confirm within 10 minutes, before reboot.
 No passwords are accepted as command-line options or saved by the runner.
@@ -23,17 +24,14 @@ USAGE
 }
 source "$project_dir/scripts/lib/presets.sh"
 source "$project_dir/scripts/lib/bootstrap.sh"
-source "$project_dir/scripts/lib/accounts.sh"
 source "$project_dir/scripts/lib/transaction.sh"
 mode=plan
 mode_set=false
 admin_user=admin
+user_selected=false
 key_file=
 public_key=
 ssh_source=
-worker_key_file=
-hobby_key_file=
-declare -A account_keys=()
 state=/var/lib/aska
 transaction=
 declare -a requested_presets=() selected_presets=() packages=() steps=()
@@ -42,20 +40,20 @@ while (($#)); do
   case $1 in
     --help|-h) usage; exit 0 ;;
     --list-presets)
-      printf 'base      Admin, sudo, key-only SSH, and management packages\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; requires an IPv4 SSH source address\naccounts  Base plus private worker/hobby/gamer accounts; worker/hobby SSH\n'
+      printf 'base      Admin, sudo, key-only SSH, and management packages\nvm        Base plus QEMU guest integration\nsecurity  Base plus UFW; requires an IPv4 SSH source address\n'
       exit 0 ;;
     --plan|--apply|--confirm|--verify|--rollback)
       [[ $mode_set == false ]] || die 'Select exactly one operation'
       mode=${1#--}; mode_set=true; shift ;;
-    --preset|--admin|--ssh-key|--ssh-from|--worker-key|--hobby-key)
+    --preset|--user|--admin|--ssh-key|--ssh-from)
       (($# >= 2)) || die "Missing value for $1"
       case $1 in
         --preset) requested_presets+=("$2") ;;
-        --admin) admin_user=$2 ;;
+        --user|--admin)
+          [[ $user_selected == false ]] || die 'Select the primary user only once (--user or --admin)'
+          admin_user=$2; user_selected=true ;;
         --ssh-key) key_file=$2 ;;
         --ssh-from) ssh_source=$2 ;;
-        --worker-key) worker_key_file=$2 ;;
-        --hobby-key) hobby_key_file=$2 ;;
       esac
       shift 2 ;;
     *) die "Unknown argument: $1 (use --help)" ;;
@@ -84,20 +82,12 @@ if has_step firewall; then [[ -n $ssh_source ]] || die 'security requires --ssh-
 if has_step guest-agent; then
   case $(systemd-detect-virt --vm 2>/dev/null || true) in kvm|qemu) ;; *) die 'The vm preset requires QEMU/KVM';; esac
 fi
-if ! has_step accounts; then
-  [[ -z $worker_key_file && -z $hobby_key_file ]] || die 'Worker/hobby keys require --preset accounts'
-fi
 check_platform
 
 read_admin
-ssh_users=("$admin_user")
-if has_step accounts; then
-  read_accounts
-  ssh_users+=(worker hobby)
-fi
 
 if [[ $mode == plan || $mode == apply ]]; then
-  printf 'Target: %s (%s)\nPresets: %s\nAdmin: %s (%s)\n' \
+  printf 'Target: %s (%s)\nPresets: %s\nPrimary user: %s (%s)\n' \
     "$(uname -n)" "$(uname -m)" "${selected_presets[*]}" "$admin_user" "$admin_home"
   printf '\nPackage selections (installed database only; no refresh during preview):\n'
   for package in "${packages[@]}"; do
@@ -115,13 +105,7 @@ if [[ $mode == plan || $mode == apply ]]; then
   else
     printf '  - Retain existing admin authorized_keys.\n'
   fi
-  printf '  - Enable SSH on port 22; only %s may log in, using public keys.\n' "${ssh_users[*]}"
-  if has_step accounts; then
-    printf '  - Create/reuse worker, hobby, gamer with individual groups and private 0700 homes.\n'
-    printf '  - Set missing local passwords interactively; preserve existing passwords and files.\n'
-    printf '  - Add supplied worker/hobby public keys; retain existing keys. Deny gamer SSH.\n'
-    printf '  - Require admin-only sudo among regular users; refuse conflicting grants/groups.\n'
-  fi
+  printf '  - Enable SSH on port 22; only %s may log in, using public keys.\n' "$admin_user"
   if has_step firewall; then
     printf '  - Enable UFW IPv4/IPv6: deny incoming/routed, allow outgoing.\n'
     printf '  - Allow incoming TCP/22 from %s only.\n' "$ssh_source"
@@ -129,10 +113,14 @@ if [[ $mode == plan || $mode == apply ]]; then
   if has_step guest-agent; then printf '  - Install the QEMU agent; start it if its virtio channel exists.\n'; fi
   printf '  - Back up managed configuration; arm a 10-minute access rollback.\n'
   printf '  - Lock the root password only after explicit access confirmation.\n'
+  printf '  - Leave other users, homes, passwords, and sudo grants untouched.\n'
+  if [[ -f $state/accounts ]]; then
+    printf '  - Retire the earlier accounts-preset marker on confirmation; SSH will allow only %s.\n' "$admin_user"
+  fi
   printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'
   printf 'Package upgrades/dependencies are resolved at apply; this preview is not a version lock.\n'
 else
-  printf 'Operation: %s\nTarget: %s\nPresets: %s\nAdmin: %s\n' \
+  printf 'Operation: %s\nTarget: %s\nPresets: %s\nPrimary user: %s\n' \
     "$mode" "$(uname -n)" "${selected_presets[*]}" "$admin_user"
 fi
 if [[ $mode == plan ]]; then
@@ -173,11 +161,9 @@ pacman -Syu --needed "${packages[@]}"
 # Recheck package-dependent conflicts after the transaction, before policy changes.
 root_preflight
 begin_transaction
-for step in admin accounts ssh firewall guest-agent; do
-  has_step "$step" || continue
+for step in "${steps[@]}"; do
   case $step in
     admin) configure_admin ;;
-    accounts) configure_accounts ;;
     ssh) configure_ssh ;;
     firewall) configure_firewall ;;
     guest-agent) configure_guest_agent ;;
@@ -187,5 +173,4 @@ verify_setup
 trap - EXIT
 printf '\nApply completed. Backup: %s\n' "$transaction"
 printf 'Within 10 minutes, test a NEW SSH login as %s and password-protected sudo.\n' "$admin_user"
-if has_step accounts; then printf 'Also test fresh worker/hobby SSH, denied gamer SSH, home isolation, and denied role sudo.\n'; fi
 printf 'Then repeat the same preset/admin/source arguments with --confirm BEFORE rebooting.\n'

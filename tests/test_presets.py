@@ -98,12 +98,30 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         self.assertIn("ufw", result.stdout)
         self.assertIn("qemu-guest-agent", result.stdout)
 
+    def test_primary_user_option_and_legacy_alias(self):
+        # Stop at the platform boundary: exercise the real parser/resolver,
+        # but never inspect or modify this host's users or system settings.
+        shutil.copytree(PROJECT / "scripts", self.root / "scripts")
+        shutil.copytree(PROJECT / "presets", self.root / "presets", dirs_exist_ok=True)
+        shutil.copytree(PROJECT / "packages", self.root / "packages", dirs_exist_ok=True)
+        shutil.copy(PROJECT / "setup.sh", self.root / "setup.sh")
+        with (self.root / "scripts/lib/bootstrap.sh").open("a") as script:
+            script.write('\ncheck_platform() { printf "selected=%s\\n" "$admin_user"; exit 0; }\n')
+        for args, expected in [([], "admin"), (["--user", "alex"], "alex"),
+                               (["--admin", "alex"], "alex"), (["--user", "gamer"], "gamer")]:
+            with self.subTest(args=args):
+                result = subprocess.run(["bash", str(self.root / "setup.sh"), *args], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), "selected=" + expected)
+
     def test_cli_rejects_ambiguous_or_unsafe_arguments(self):
         arguments = [
             ["--apply", "--plan"], ["--admin", "root"], ["--preset", "../base"],
             ["--ssh-from", "192.168.122.0/24"], ["--ssh-from", "256.1.2.3"],
             ["--ssh-from", "01.2.3.4"], ["--admin"], ["--password", "not-supported"],
-            ["--preset", "security"],
+            ["--preset", "security"], ["--user", "root"], ["--user", "a/b"],
+            ["--user", "alex", "--admin", "other"], ["--user"],
+            ["--preset", "accounts"], ["--worker-key", "unused.pub"], ["--hobby-key", "unused.pub"],
         ]
         for args in arguments:
             with self.subTest(args=args):

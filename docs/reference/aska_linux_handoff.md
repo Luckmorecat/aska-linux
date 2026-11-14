@@ -1,5 +1,10 @@
 # aska_linux project handoff
 
+> Historical design reference. The user superseded the fixed four-account model
+> on 14 November 2026: Aska now provisions one configurable sudo user, and extra
+> users are managed manually. Role-specific desktop/autologin assumptions below
+> are not current requirements. See the README and bootstrap guide.
+
 Date: 11 November 2026
 
 ## Build vision from Building Lean Linux Setup

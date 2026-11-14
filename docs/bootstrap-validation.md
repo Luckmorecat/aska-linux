@@ -1,6 +1,6 @@
 # Bootstrap validation
 
-Run the bootstrap acceptance checks before adding accounts or desktop presets.
+Run the bootstrap acceptance checks before adding desktop presets.
 Use a disposable Arch VM for deliberate failures, and keep its console available.
 The existing playground provides an upgrade/reapply regression target; it does
 not replace a clean-system test.

@@ -98,8 +98,6 @@ root_preflight() {
     ports=$(sshd -T 2>/dev/null | awk 'tolower($1)=="port" {print $2}') || die 'Repair the existing sshd configuration before bootstrap'
     [[ $ports == 22 ]] || die 'This preset supports SSH on port 22; review a custom-port migration separately'
   fi
-  require_accounts_selection
-  if has_step accounts; then accounts_preflight; fi
   if has_step firewall; then firewall_preflight; fi
 }
 
@@ -139,7 +137,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 AuthorizedKeysFile .ssh/authorized_keys
-AllowUsers ${ssh_users[*]}
+AllowUsers $admin_user
 SSH
   # Stock Arch includes this directory already. Do not include the same file
   # twice: AllowUsers is additive, unlike most first-value-wins SSH options.
@@ -178,23 +176,21 @@ configure_guest_agent() {
 
 verify_ssh_policy() {
   local output setting context
-  local -a expected_users=("${ssh_users[@]:-$admin_user}")
   sshd -t
-  for context in "${expected_users[@]}" root gamer; do
+  for context in "$admin_user" root; do
     output=$(sshd -T -C "user=$context,addr=${ssh_source:-127.0.0.1},host=$(uname -n)" | awk '{ $1=tolower($1); print }')
     for setting in 'permitrootlogin no' 'passwordauthentication no' \
       'kbdinteractiveauthentication no' 'pubkeyauthentication yes' \
       'authorizedkeysfile .ssh/authorized_keys' "allowusers $admin_user" 'port 22'; do
       grep -qxF "$setting" <<< "$output" || die "Effective SSH policy differs for $context: $setting"
     done
-    [[ $(awk '$1=="allowusers" {for (i=2;i<=NF;i++) print $i}' <<< "$output" | sort) == "$(printf '%s\n' "${expected_users[@]}" | sort)" ]] || die 'Unexpected extra SSH login users'
+    [[ $(awk '$1=="allowusers" {for (i=2;i<=NF;i++) print $i}' <<< "$output") == "$admin_user" ]] || die 'Unexpected extra SSH login users'
     [[ $(grep -c '^port ' <<< "$output") == 1 ]] || die 'Unexpected extra SSH listening port'
   done
 }
 
 verify_access() {
   local sudo_policy
-  require_accounts_selection
   verify_ssh_policy
   [[ $(passwd -S "$admin_user" | awk '{print $2}') == P ]] || die 'Admin password is not usable'
   ssh-keygen -lf "$admin_home/.ssh/authorized_keys" >/dev/null || die 'No valid admin public key'
@@ -206,7 +202,6 @@ verify_access() {
   visudo -cf /etc/sudoers
   sudo_policy=$(sudo -l -U "$admin_user")
   [[ $sudo_policy != *NOPASSWD:* ]] || die 'Existing NOPASSWD sudo grants for the admin need manual review'
-  if has_step accounts; then verify_accounts; fi
 }
 
 verify_firewall() {
@@ -240,7 +235,5 @@ verify_setup() {
     systemctl is-active qemu-guest-agent.service
   fi
   printf 'Bootstrap checks passed.\n'
-  if ! has_step accounts; then
-    printf 'Existing unrelated sudo rules and group memberships were preserved; review them before adding regular accounts.\n'
-  fi
+  printf 'Only the selected primary user is managed; other accounts and sudo grants were preserved.\n'
 }
