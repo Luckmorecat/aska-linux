@@ -1,5 +1,6 @@
 # Machine-local files and downloaded/generated VM artifacts
 .local/
+__pycache__/
 .env
 .env.*
 !.env.example

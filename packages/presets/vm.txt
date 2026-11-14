@@ -1,0 +1,2 @@
+# QEMU/KVM guest integration; not part of the common base.
+qemu-guest-agent

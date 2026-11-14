@@ -1,0 +1,4 @@
+# Installed-system administration and key-only SSH access.
+packages bootstrap.txt
+step admin
+step ssh

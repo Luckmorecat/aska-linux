@@ -1,0 +1,7 @@
+# Management tools for an already installed Arch system.
+# Disk, kernel, firmware and network management remain installation choices.
+git
+# Git already depends on Perl; declare the watchdog's monotonic-clock runtime.
+perl
+openssh
+sudo

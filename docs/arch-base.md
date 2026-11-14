@@ -38,6 +38,10 @@ checks passed. This was a verification-helper error, not a failed guest boot.
 Local evidence is in `.local/base-verification.txt` and
 `.local/admin-sudo-verification.log`, excluded from Git.
 
+The [14 November bootstrap checkpoint](bootstrap-validation.md) subsequently
+verified a full upgrade to kernel `7.3.4-arch1-1`, reapplication, and another
+successful reboot with the same mounts, administrative access, and services.
+
 ## Selected layout
 
 | Device | Size | Format | Mount |
@@ -60,9 +64,10 @@ mounted with `umask=0077`. No swap was configured in this milestone.
    `/mnt`, then run `scripts/guest/partition-vm.sh --erase-empty-vm-disk`.
    The script refuses to proceed outside the Arch live KVM environment, without
    UEFI, with a mounted target, or if `/dev/vda` is not a blank 80 GiB disk.
-3. Run `scripts/guest/install-base.sh`. It checks the mounted root and EFI
+3. Run `scripts/guest/install-base.sh --preset vm`. It checks the mounted root and EFI
    partition against the guest partition UUIDs, uses `pacstrap -K` with
-   `packages/arch-vm-base.txt`, and generates `/mnt/etc/fstab`.
+   `packages/arch-base.txt` plus `packages/presets/vm.txt`, and generates
+   `/mnt/etc/fstab`. Omitting `--preset vm` installs only the common base.
 4. Review fstab, then run:
 
    ```sh
@@ -84,10 +89,13 @@ specific to this VM layout; they are not a bare-metal installation procedure.
 
 ## Package and configuration choices
 
-The explicit manifest includes `base`, `linux`, `btrfs-progs`, `dosfstools`,
-`networkmanager`, `openssh`, `sudo`, `qemu-guest-agent`, and `nano`. Dependencies
-are resolved by pacman. Kernel firmware and CPU microcode are omitted for the
-virtual hardware; physical-machine packages will be selected separately.
+The common manifest includes `base`, `linux`, `btrfs-progs`, `dosfstools`,
+`networkmanager`, `openssh`, `sudo`, and `nano`. The optional VM preset adds
+`qemu-guest-agent`; it is already installed in this VM. Dependencies are resolved
+by pacman. Kernel firmware and CPU microcode are omitted for the virtual hardware;
+physical-machine packages will be selected separately. The bootstrap scripts still
+guard this specific VM layout; separating manifests does not make them a general
+bare-metal installer.
 
 The hostname is `aska-vm`, timezone `Europe/Kyiv`, locale `en_US.UTF-8`, and
 console keymap `us`. NetworkManager handles the virtio Ethernet connection.
@@ -106,7 +114,8 @@ with a password. The root password is locked. Installed SSH permits only admin,
 uses public keys, and disables password authentication and root login. The live
 installer's root SSH bootstrap is not copied into the installed root account.
 
-The remaining worker/hobby/gamer accounts and the desktop are separate steps.
+Continue with the [guest security baseline](security-baseline.md). The remaining
+worker/hobby/gamer accounts and the desktop are separate steps.
 
 ## Host access and lifecycle
 

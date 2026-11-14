@@ -1,0 +1,3 @@
+requires base
+packages presets/vm.txt
+step guest-agent

@@ -1,0 +1,9 @@
+# Common bootable foundation. Select hardware packages separately.
+base
+linux
+btrfs-progs
+dosfstools
+networkmanager
+openssh
+sudo
+nano

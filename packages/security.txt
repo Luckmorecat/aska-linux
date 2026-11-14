@@ -1,0 +1,2 @@
+# System firewall. Configure policy with scripts/guest/setup-security.sh.
+ufw

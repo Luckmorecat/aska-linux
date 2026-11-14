@@ -32,6 +32,26 @@ to `worker`. Prefer mise for development tools, with per-user configuration and
 project-specific versions. Separate accounts share a kernel; stronger isolation
 for untrusted software remains a design question.
 
+## Apply to an installed Arch system
+
+Use [the reusable bootstrap guide](docs/bootstrap.md) after installing and
+booting Arch. Copy the complete source repository and prepare the administrator's
+public SSH key. Preview is the default; application requires an explicit flag:
+
+```sh
+./setup.sh --preset base --ssh-key /path/to/admin.pub --plan
+sudo ./setup.sh --preset base --ssh-key /path/to/admin.pub --apply
+```
+
+The `security` preset adds UFW and requires `--ssh-from IPV4`; the `vm` preset
+adds QEMU integration. Both include `base`. Test a new admin SSH login and sudo,
+then repeat the same preset/admin/source arguments with `--confirm` before the
+10-minute rollback expires. Confirm before rebooting, then use `--verify`.
+
+The runner configures administration and selected services on an existing
+system. Disk preparation and boot installation remain separate. Desktop and
+additional user-role presets are future milestones.
+
 ## First milestone: VM playground
 
 Build a fresh x86-64 Arch VM on the current Omarchy host using QEMU/KVM and
@@ -50,19 +70,25 @@ hosts VM files; the guest receives a virtual disk. The first guest installation
 uses unencrypted Btrfs and UEFI, as described in [the Arch base guide](docs/arch-base.md).
 
 The Arch base is installed and verified: it cold-boots from its virtual disk,
-with working networking, admin SSH/sudo, and no failed systemd units. Desktop
-setup and the worker/hobby/gamer account model are the next milestones.
+with working networking, admin SSH/sudo, and no failed systemd units. The
+[guest security baseline](docs/security-baseline.md) is also applied: UFW persists
+after reboot and permits SSH from the host. Private accounts and desktop setup
+are the next milestones.
+
+See the [bootstrap validation record](docs/bootstrap-validation.md) for the
+checkpoint checks, clean-VM reproduction, recovery behavior, and test procedure.
 
 ## Build in steps
 
 1. Prepare the repository, host virtualization, external storage, and an Arch
    installer VM.
 2. Install a bootable Arch base; verify networking and administrative access.
-3. Implement private accounts, admin-only sudo, and SSH access.
-4. Add Hyprland and the supporting desktop components in small increments.
-5. Add development and gaming selections independently.
-6. Test updates, rollback, backup restoration, and boot security.
-7. Reproduce the accepted setup on physical hardware and validate real graphics,
+3. Apply the guest firewall and verify administrative access after reboot.
+4. Implement private accounts, admin-only sudo, and SSH access.
+5. Add Hyprland and the supporting desktop components in small increments.
+6. Add development and gaming selections independently.
+7. Test updates, rollback, backup restoration, and boot security.
+8. Reproduce the accepted setup on physical hardware and validate real graphics,
    gaming, suspend/resume, and peripherals.
 
 Common configuration should be reusable with small hardware selections. The
@@ -74,13 +100,25 @@ are proposals to evaluate when their milestones arrive.
 
 - `docs/playground.md` — first milestone, setup procedure, and validation.
 - `docs/arch-base.md` — staged Arch installation, guest layout, and access.
+- `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
+  rollback, preset format, and tested limitations.
+- `docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
+- `docs/security-baseline.md` — guest firewall policy, safe application, and
+  verification before and after reboot.
 - `docs/reference/aska_linux_handoff.md` — original design context, retained as
   a historical reference. Its proposals are not completed implementation.
 - `scripts/inspect-host.sh` — read-only host and storage checks.
 - `scripts/create-playground.sh` — creates the installer VM on prepared external
   storage; requires an already verified Arch ISO.
-- `packages/arch-vm-base.txt` and `scripts/guest/` — minimal VM package selection
-  and the guest partitioning, installation, and configuration steps.
+- `packages/arch-base.txt` — common base packages, without VM integration.
+- `setup.sh`, `presets/`, and `scripts/lib/` — reusable installed-system runner
+  and its data-only package/configuration selections.
+- `packages/bootstrap.txt` — management packages for an already booted Arch system.
+- `packages/presets/vm.txt` — optional QEMU guest agent; select explicitly with
+  `scripts/guest/install-base.sh --preset vm` during a new VM installation.
+- `packages/security.txt` and `scripts/guest/setup-security.sh` — UFW installation,
+  and a compatibility wrapper for the reusable security preset.
+- `scripts/guest/` — guest partitioning, installation, and configuration steps.
 
 Add package manifests, system configuration, and dotfiles as each layer is
 implemented and verified. Keep disk images, installer ISOs, credentials, and

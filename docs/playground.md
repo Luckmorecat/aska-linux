@@ -105,7 +105,7 @@ stack, and Secure Boot remain future milestones.
 | External filesystem | ext4, label `ASKA_VM`, UUID mounted at `/mnt/aska-playground` through fstab |
 | Disk image | `/mnt/aska-playground/aska-linux/aska-playground.qcow2`, 80 GiB virtual capacity |
 | Installation media | Arch 2026.11.01; SHA256 and trusted Pierre Schmitz release signature verified |
-| Guest | `aska-playground`; Arch base installed, cold-booted without an ISO, and verified; currently running |
+| Guest | `aska-playground`; Arch base installed, cold-booted without an ISO, and verified; running at validation time |
 | Virtual hardware | KVM acceleration, UEFI, 4 vCPUs, 8 GiB RAM, virtio disk/NIC |
 | Network | Default libvirt NAT; DHCP address `192.168.122.171` at validation time |
 | Internet check | DNS resolution and HTTPS request to `archlinux.org` returning HTTP 200 |
@@ -118,7 +118,8 @@ The DHCP address may change after a future boot.
 ### Installed-system state and installation media
 
 The installer was powered off cleanly after the base installation, and the
-installed system passed a cold boot. The VM is running. VM autostart remains
+installed system passed a cold boot. Check its current state with
+`virsh -r -c qemu:///system domstate aska-playground`; VM autostart remains
 disabled. The external SSD is still mounted; libvirtd and the default NAT
 network remain enabled and active.
 

@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Run in the live guest after partition-vm.sh; never repartitions anything.
 set -euo pipefail
+manifest=arch-base.txt
+preset=
+case "${*}" in
+  '') ;;
+  '--preset vm') preset=vm ;;
+  *) echo 'Usage: install-base.sh [--preset vm]' >&2; exit 2 ;;
+esac
 [[ $EUID -eq 0 && -d /run/archiso && -f /etc/arch-release ]]
 [[ $(systemd-detect-virt) == kvm ]]
 [[ $(findmnt -nro UUID --mountpoint /mnt) == "$(blkid -s UUID -o value /dev/vda2)" ]]
@@ -8,7 +15,12 @@ set -euo pipefail
 [[ $(findmnt -nro UUID --mountpoint /mnt/boot) == "$(blkid -s UUID -o value /dev/vda1)" ]]
 [[ $(findmnt -nro FSTYPE --mountpoint /mnt/boot) == vfat ]]
 source_dir=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-mapfile -t packages < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$source_dir/packages/arch-vm-base.txt")
+manifests=("$source_dir/packages/$manifest")
+if [[ $preset == vm ]]; then
+  manifests+=("$source_dir/packages/presets/vm.txt")
+fi
+for path in "${manifests[@]}"; do [[ -s $path ]]; done
+mapfile -t packages < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "${manifests[@]}" | sort -u)
 [[ ${#packages[@]} -gt 0 ]]
 pacstrap -K /mnt "${packages[@]}"
 genfstab -U /mnt > /mnt/etc/fstab

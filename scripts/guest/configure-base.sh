@@ -39,7 +39,9 @@ AllowUsers admin
 SSH
 ssh-keygen -A
 sshd -t
-systemctl enable NetworkManager.service sshd.service systemd-timesyncd.service qemu-guest-agent.service
+systemctl enable NetworkManager.service sshd.service systemd-timesyncd.service
+# The optional VM preset supplies qemu-guest-agent. Its packaged udev rule starts
+# the static service when the hypervisor's virtio channel is available.
 
 mkinitcpio -P
 bootctl --esp-path=/boot --no-variables install

@@ -1,0 +1,213 @@
+# Apply Aska to an installed Arch system
+
+`setup.sh` configures a booted x86-64 Arch installation. It defaults to a
+read-only preview and accepts explicit, additive presets. It does not require
+the playground VM's hostname, disk layout, or installation markers.
+
+## Starting point
+
+Install Arch first, including your chosen disk layout, bootloader, kernel,
+hardware support, and working networking. Boot that installed system. Keep
+root console access available for the first bootstrap.
+
+Copy this entire source repository to an accessible location such as
+`/opt/aska-linux`. Exclude the host's `.local/` directory and private material.
+There is no published repository URL or download installer yet. If obtaining
+the source through Git, install Git first using a full Arch upgrade; transferring
+the source files directly does not require Git beforehand. The bootstrap
+installs Git for subsequent maintenance.
+
+Bring the **public** SSH key for the future administrator, for example at
+`/root/admin.pub`. Keep its private key on the client. Supported inputs are one
+plain Ed25519, RSA, or ECDSA public key, without authorized_keys options.
+
+The default administrator is `admin`. Use `--admin NAME` consistently to choose
+another regular account. Existing accounts must have `/home/NAME` and a login
+shell. Existing authorized keys are retained; a supplied key is added once.
+Without `--ssh-key`, an existing administrator must already have readable,
+valid authorized keys.
+
+## Available presets
+
+| Preset | Dependencies | What it applies |
+| --- | --- | --- |
+| `base` (default) | None | Git and its Perl runtime, OpenSSH, sudo; private admin home; SSH key; password-protected sudo; key-only admin SSH on port 22 |
+| `security` | `base` | UFW IPv4/IPv6 filtering and a single IPv4 source exception for SSH |
+| `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
+
+Use `./setup.sh --list-presets` to list them. Select more than one by repeating
+`--preset`. Dependencies and overlapping packages/steps are applied once.
+The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
+
+`packages/arch-base.txt` belongs to the separate live-ISO installation phase.
+This installed-system runner uses `packages/bootstrap.txt` instead: it does not
+install a second kernel or select firmware, filesystems, or a network manager.
+Additional accounts, desktop, development, gaming, and secret-store presets
+are not implemented yet.
+
+## Preview, then apply
+
+These examples are run on the **new target machine**, from a root console or
+through a working administrative account. `192.168.122.1` is only the playground
+host's address; replace it with the trusted SSH client's address on your network.
+For an existing IPv4 SSH session, the first field of `SSH_CONNECTION` identifies
+the source address seen by the target. Subnet masks and IPv6 SSH sources are not
+supported by this first version.
+
+```sh
+cd /opt/aska-linux
+./setup.sh --preset security --ssh-key /root/admin.pub \
+  --ssh-from 192.168.122.1 --plan
+```
+
+Preview does not request sudo, refresh package databases, create state files,
+or change services. It lists installed/missing selected packages and proposed
+account, SSH, and firewall actions. Without root, privileged password and
+firewall-conflict checks are deferred to apply. A root preview checks those too.
+Package dependencies and upgrade versions are resolved by pacman at apply time;
+the preview does not claim to be an exact package transaction.
+
+After reviewing the preview, run the same selections with `--apply` as root,
+or use sudo when operating as an existing administrator:
+
+```sh
+./setup.sh --preset security --ssh-key /root/admin.pub \
+  --ssh-from 192.168.122.1 --apply
+```
+
+On a VM, add `--preset vm` to both commands. Apply uses a normal
+`pacman -Syu --needed` transaction, retaining pacman's confirmation. If the
+selected admin is new or has no usable password, apply prompts for that password
+in the terminal. Noninteractive apply refuses that situation; create/set the
+account password interactively first. Passwords have no command-line or config
+option and are never written by Aska.
+
+If that upgrade removes the running kernel's modules, apply stops before
+changing accounts, SSH, sudo, or firewall policy. Reboot into the installed
+kernel, reconnect through the original access method, then repeat preview and
+apply. Installed package upgrades remain in place. This stop has no pending
+access transaction to confirm; it is different from an apply that completed
+and armed the confirmation timer below.
+
+Apply backs up managed configuration and arms a 10-minute rollback before
+changing administrative access. It configures sudo and a valid admin key before
+restricting SSH. Root SSH is disabled by the managed policy, while the root
+password is left in its existing state until access is confirmed. Existing
+unrelated sudo rules and group memberships are preserved; NOPASSWD grants for
+the selected administrator cause verification to fail instead of silently
+weakening the password requirement.
+
+The watchdog uses a fixed monotonic deadline relative to boot, so reloading
+systemd units cannot extend the confirmation window. Perl, already required by
+Git, supplies the same monotonic clock used by the timer. Suspend pauses that
+clock; keep the machine awake during confirmation. Reboot discards the timer.
+
+## Confirm access before reboot
+
+From a separate client connection, log in using the selected admin and the
+matching private SSH key. Disable connection multiplexing for this test so an
+old connection cannot hide a broken new login. Run `sudo -v` with the admin
+password, then confirm using the same preset/admin/source arguments:
+
+```sh
+sudo /opt/aska-linux/setup.sh --preset security \
+  --ssh-from 192.168.122.1 --confirm
+```
+
+Repeat `--preset vm` here if it was selected during apply. You may omit
+`--ssh-key` after the key has been installed. Confirmation verifies the settings,
+locks the root password, records the selected admin, and cancels rollback.
+The command is your explicit assertion that a fresh admin login and sudo worked;
+it cannot prove possession of the private key by itself.
+
+**Confirm before rebooting.** The watchdog is a transient systemd timer and
+does not survive reboot. Once confirmed, reboot, reconnect, and verify:
+
+```sh
+sudo /opt/aska-linux/setup.sh --preset security \
+  --ssh-from 192.168.122.1 --verify
+```
+
+The runner never reboots automatically. Verification checks selected packages,
+effective root/admin SSH restrictions, key and sudo permissions, enabled/active
+services, and selected firewall/agent state. Independently review
+`systemctl --failed` and test networking on the target hardware.
+
+## Rollback and repeat runs
+
+If apply fails, or access is not confirmed, the saved rollback restores managed
+configuration and prior SSH/UFW service state. To restore immediately while a
+transaction is pending, use a root console or working admin session:
+
+```sh
+sudo /opt/aska-linux/setup.sh --rollback
+```
+
+Backups are root-only under `/var/lib/aska/backups`. The pending record and state
+lock serialize apply, confirmation, and rollback. Rollback scripts are stored
+with their backup and run independently of the source checkout.
+
+Recovery attempts all saved files and service states even if a firewall command
+fails. If any restoration step fails, it reports incomplete recovery and retains
+the pending backup; an immediate failure also leaves the watchdog available for
+its scheduled attempt. Repair the reported problem from a console and rerun
+`--rollback`. A retained backup can be restored after reboot even though its
+transient timer no longer exists. Do not assume that an incomplete recovery
+restored the firewall just because SSH became accessible again.
+
+Rollback covers managed SSH/sudo/UFW configuration and service state. It does
+not undo package upgrades, delete created accounts, remove added public keys,
+revert an admin password, or remove generated SSH host keys. Those steps establish
+identities; retaining them avoids deleting access or data during recovery.
+
+Reapplying presets is additive: installed packages are not reinstalled when
+current, keys/rules are not duplicated, and unrelated packages are not removed.
+Leaving a preset off a later command does not uninstall it or disable its service.
+Each apply still requires fresh access confirmation. Changing a previously
+confirmed administrator or firewall source requires a reviewed migration.
+
+Existing unmanaged UFW rules, enabled/active competing firewall services, masked
+managed services, custom SSH Match blocks, and conflicting effective SSH options block application or
+cause restoration. An earlier confirmed Aska VM firewall can be adopted when
+its single source rule matches. Applying to an Omarchy installation is refused.
+This is a fresh-Arch bootstrap, not a general configuration merger.
+
+## Extending presets
+
+Files under `presets/` are validated data, never shell programs. For example,
+`presets/security.preset` contains:
+
+```text
+requires base
+packages security.txt
+step firewall
+```
+
+Manifest paths are relative to `packages/`. Manifests accept package names,
+blank lines, and `#` comments. The resolver rejects traversal, invalid names,
+unknown steps, symlinked files, and dependency cycles. Available steps are
+implemented explicitly in `scripts/lib/bootstrap.sh`; defining a preset does
+not allow arbitrary shell execution.
+
+## Validation
+
+Run nonprivileged resolver/CLI tests with:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+On 11 November 2026 the playground verified non-root preview, unchanged managed
+file hashes/service state after root preview, disposable fresh-account creation
+and cleanup, apply, explicit rollback restoring all saved hashes/service states,
+automatic restoration after a controlled failure,
+reapplication, a fresh admin SSH/sudo confirmation, and successful verification
+after reboot. One public key and one UFW user rule remained, with no pending
+rollback or failed systemd units. These are VM integration tests; an independent
+physical-machine installation remains untested.
+
+Local evidence is excluded from Git in `.local/bootstrap-*.txt`.
+
+The [14 November checkpoint and repeatable validation procedure](bootstrap-validation.md)
+cover the independent clean-image test, real timer expiry, kernel upgrades,
+failure recovery, conflict refusal, and the expanded automated regression suite.

@@ -1,0 +1,119 @@
+"""Nonprivileged contract tests for the data-only preset resolver and CLI."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+PROJECT = Path(__file__).resolve().parents[1]
+
+
+class PresetTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        (self.root / "presets").mkdir()
+        (self.root / "packages").mkdir()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def write(self, path, contents):
+        (self.root / path).write_text(contents)
+
+    def resolve(self, *presets):
+        program = r'''
+set -euo pipefail
+die() { printf '%s\n' "$*" >&2; exit 1; }
+source "$1/scripts/lib/presets.sh"
+project_dir=$2
+shift 2
+declare -a selected_presets=() packages=() steps=()
+declare -A preset_seen=() package_seen=() step_seen=()
+for name in "$@"; do load_preset "$name"; done
+printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${packages[*]}" "${steps[*]}"
+'''
+        return subprocess.run(
+            ["bash", "-c", program, "test", str(PROJECT), str(self.root), *presets],
+            capture_output=True, text=True,
+        )
+
+    def test_dependencies_and_overlapping_packages_are_applied_once(self):
+        self.write("presets/base.preset", "packages base.txt\nstep admin\nstep ssh\n")
+        self.write("packages/base.txt", "# comment\nopenssh\nsudo\n")
+        self.write("presets/vm.preset", "requires base\npackages vm.txt\nstep guest-agent\n")
+        self.write("packages/vm.txt", "sudo\nqemu-guest-agent")
+        result = self.resolve("vm", "base", "vm")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("presets=base vm\n", result.stdout)
+        self.assertIn("packages=openssh sudo qemu-guest-agent\n", result.stdout)
+        self.assertIn("steps=admin ssh guest-agent\n", result.stdout)
+
+    def test_dependency_cycles_fail_before_execution(self):
+        self.write("presets/a.preset", "requires b\n")
+        self.write("presets/b.preset", "requires a\n")
+        result = self.resolve("a")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cycle", result.stderr)
+
+    def test_dependency_order_is_independent_of_line_order(self):
+        self.write("presets/base.preset", "step admin\nstep ssh\n")
+        self.write("presets/security.preset", "step firewall\nrequires base\n")
+        result = self.resolve("security")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("steps=admin ssh firewall\n", result.stdout)
+
+    def test_package_data_cannot_execute_shell(self):
+        self.write("presets/base.preset", "packages bad.txt\n")
+        sentinel = self.root / "executed"
+        self.write("packages/bad.txt", f"$(touch {sentinel})\n")
+        result = self.resolve("base")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(sentinel.exists())
+
+    def test_paths_and_unknown_steps_are_rejected(self):
+        for directive in ["packages ../outside.txt\n", "step repartition\n", "eval dangerous\n"]:
+            with self.subTest(directive=directive):
+                self.write("presets/base.preset", directive)
+                self.assertNotEqual(self.resolve("base").returncode, 0)
+        self.assertNotEqual(self.resolve("../base").returncode, 0)
+
+    def test_manifest_symlink_is_rejected(self):
+        self.write("presets/base.preset", "packages linked.txt\n")
+        self.write("packages/real.txt", "sudo\n")
+        (self.root / "packages/linked.txt").symlink_to("real.txt")
+        self.assertNotEqual(self.resolve("base").returncode, 0)
+
+    def test_common_installed_preset_does_not_include_vm_agent_or_kernel(self):
+        shutil.rmtree(self.root)
+        shutil.copytree(PROJECT / "presets", self.root / "presets")
+        shutil.copytree(PROJECT / "packages", self.root / "packages")
+        result = self.resolve("base")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("qemu-guest-agent", result.stdout)
+        self.assertNotIn("linux", result.stdout)
+        self.assertNotIn("ufw", result.stdout)
+        result = self.resolve("security", "vm")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ufw", result.stdout)
+        self.assertIn("qemu-guest-agent", result.stdout)
+
+    def test_cli_rejects_ambiguous_or_unsafe_arguments(self):
+        arguments = [
+            ["--apply", "--plan"], ["--admin", "root"], ["--preset", "../base"],
+            ["--ssh-from", "192.168.122.0/24"], ["--ssh-from", "256.1.2.3"],
+            ["--ssh-from", "01.2.3.4"], ["--admin"], ["--password", "not-supported"],
+            ["--preset", "security"],
+        ]
+        for args in arguments:
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    ["bash", str(PROJECT / "setup.sh"), *args],
+                    capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Error:", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
