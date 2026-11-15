@@ -58,14 +58,18 @@ system. Disk preparation and boot installation remain separate. Only one primary
 user is managed; multi-account provisioning has been removed. The Hyprland
 desktop is available as an optional preset.
 
-With no `--preset` arguments, `./setup.sh` selects the Hyprland desktop with
-the compact Waybar design. Add `--desktop lucid` to install the
-[Lucid desktop](docs/desktop-lucid.md) instead. Explicit presets remain additive:
+With no `--preset` arguments, `./setup.sh` selects `hyprland-waybar`, the Hyprland
+desktop with the compact Waybar design. Choose `--desktop hyprland` for a
+[minimal Hyprland setup](docs/desktop-minimal.md) with terminal, audio, portals,
+locking and authentication, or `--desktop lucid` for the
+[Lucid desktop](docs/desktop-lucid.md). Explicit presets remain additive:
 `--preset base` alone still selects only the administration baseline. When
 combining security, VM or hardware presets, include `--preset desktop-hyprland`
-for Waybar, or use `--desktop lucid` for Lucid. `--list-desktops` lists registered
-names and aliases; `--desktop waybar` selects Waybar explicitly. Both desktops
-share the login, browser, audio and portal setup; competing shell selections/packages are refused.
+for Waybar, or select any desktop with `--desktop NAME`. `--list-desktops` lists
+registered names and aliases; `--desktop hyprland-waybar` selects Waybar explicitly.
+All three desktops share login, audio and portal setup. Waybar and Lucid also
+include Chrome; minimal Hyprland adds no browser, bar, launcher or notification
+shell. Competing desktop selections/packages are refused.
 Desktop names, aliases and the default are registered in preset metadata;
 adding another desktop does not require changing the runner. See
 [desktop registration](docs/modules.md#registering-a-desktop).
@@ -133,9 +137,11 @@ are proposals to evaluate when their milestones arrive.
   rollback, preset format, and tested limitations.
 - `vm/docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
+- `docs/desktop-minimal.md` — minimal Hyprland selection, included essentials, and controls.
 - `docs/hardware.md` — AMD/NVIDIA presets, compatibility, and physical GPU validation.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `vm/docs/lucid-desktop-validation.md` — fresh Arch validation of the default Waybar and explicit Lucid desktops.
+- `vm/docs/minimal-hyprland-validation.md` — fresh Arch validation of minimal Hyprland, portals, locking, recovery, and cold boot.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
 - `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
 - `vm/docs/modular-setup-validation.md` — fresh-Arch validation of the modular runner and recovery lifecycle.

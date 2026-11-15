@@ -2,20 +2,8 @@
 
 module_desktop_plan() {
   printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
-  if ! pacman -Q google-chrome >/dev/null 2>&1; then
-    printf '  - Download Chrome from Google; verify Google-signed metadata and the package SHA256.\n'
-    printf '  - Repackage as a temporary unprivileged user and install with pacman -U.\n'
-    printf '  - Install build/verification tools and Chrome dependencies from official Arch repositories.\n'
-  fi
-  printf '  - Default new desktop profiles to Google Chrome for web links and HTML.\n'
   printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
   printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
-}
-
-module_desktop_install() {
-  if ! pacman -Q google-chrome >/dev/null 2>&1; then
-    bash "$project_dir/scripts/install-google-chrome.sh"
-  fi
 }
 
 # Validate complete owner-declared inputs, then check enumeration separately so a
@@ -43,7 +31,7 @@ module_desktop_source_files() {
 module_desktop_sources() {
   module_desktop_require_source "$project_dir/scripts/session/aska-hyprland"
   module_desktop_source_files "$project_dir/config/desktop" \
-    hypr/hyprland.lua mimeapps.list xdg-desktop-portal/hyprland-portals.conf
+    hypr/hyprland.lua xdg-desktop-portal/hyprland-portals.conf
 }
 
 module_desktop_files() {
@@ -169,7 +157,7 @@ module_desktop_configure() {
   # The selected shell starts login after its own starter files are in place.
 }
 
-# Both shell modules use the same file lifecycle; their selections remain
+# Shell modules use the same file lifecycle; their selections remain
 # exclusive and each owns its own overlay and package checks.
 module_desktop_shell_files() {
   local shell=$1 file files
@@ -226,7 +214,6 @@ module_desktop_verify() {
   local files sources
   files=$(module_desktop_files) || return 1
   sources=$(module_desktop_sources) || return 1
-  pacman -Q google-chrome || die 'Google Chrome is not installed'
   cmp -s <(module_desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
   cmp -s <(module_desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
   cmp -s "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'

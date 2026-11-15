@@ -82,6 +82,11 @@ supported integration scope and remaining optional tools.
 
 ## Registered desktop selector
 
+This records the earlier selector behavior. The current desktop names are
+`hyprland-waybar`, `hyprland` (a separate minimal option), and `lucid`.
+The `waybar` name and its `hyprland` alias below are historical. Minimal
+Hyprland has a separate [fresh-VM validation record](minimal-hyprland-validation.md).
+
 The later registry refactor replaces the module-specific flag with
 `--desktop NAME`. Both installed test VMs passed read-only planning and full
 verification using their canonical names and aliases (`waybar`/`hyprland` and

@@ -1,12 +1,14 @@
-# Hyprland desktop with password login
+# Hyprland with Waybar and password login
 
-`desktop-hyprland` adds a local desktop to the installed Arch bootstrap. It
-depends on `base`, uses the chosen primary administrator, and creates no extra
+`--desktop hyprland-waybar` (preset `desktop-hyprland`) adds a local desktop to
+the installed Arch bootstrap. It depends on `base`, uses the chosen primary
+administrator, and creates no extra
 human accounts. No SSH key is needed. Remote access is a separate `ssh` preset;
 local password login does not enable password authentication over SSH.
 
 This is the default when no preset arguments are supplied. Use
-`--desktop lucid` to choose the [Lucid desktop](desktop-lucid.md) instead;
+`--desktop hyprland` to choose [minimal Hyprland](desktop-minimal.md), or
+`--desktop lucid` for the [Lucid desktop](desktop-lucid.md);
 explicit `--preset base` still supports installation without a desktop.
 
 ## Install
@@ -132,7 +134,8 @@ management. Existing custom polkit rules may change effective authorization.
 ## Configuration and additional users
 
 Root-owned starter files live under `/etc/aska/desktop`; their sources are in
-`config/desktop/` (shared) and `config/waybar-desktop/` (Waybar tools).
+`config/desktop/` (shared), `config/waybar-desktop/` (Waybar tools), and
+`config/chrome/` (browser defaults).
 `hypr/aska-shell.lua` owns shell startup and the launcher/lock shortcuts.
 On first Aska login, each regular user receives missing files
 under `${XDG_CONFIG_HOME:-$HOME/.config}`. Copying runs as that user with a private

@@ -1,0 +1,4 @@
+# Session essentials; no bar, launcher, notification shell or browser.
+hyprlock
+hypridle
+mate-polkit

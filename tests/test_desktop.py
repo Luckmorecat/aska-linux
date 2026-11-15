@@ -28,6 +28,7 @@ class DesktopSeedTests(unittest.TestCase):
         self.script.write_text(source)
         defaults = self.root / 'defaults'
         shutil.copytree(PROJECT / 'config/desktop', defaults)
+        shutil.copytree(PROJECT / 'config/chrome', defaults, dirs_exist_ok=True)
         shutil.copytree(PROJECT / 'config/waybar-desktop', defaults, dirs_exist_ok=True)
         self.env = {**os.environ, 'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.config),
                     'TEST_DEFAULTS': str(defaults),
@@ -55,6 +56,21 @@ class DesktopSeedTests(unittest.TestCase):
         self.run_session()
         self.assertFalse((self.config / 'hypr/hyprland.lua').exists())
         self.assertEqual(legacy.read_text(), '# personal Hyprlang config\n')
+
+    def test_minimal_login_seeds_essentials_without_a_bar_or_browser_defaults(self):
+        defaults = self.root / 'defaults'
+        shutil.rmtree(defaults)
+        shutil.copytree(PROJECT / 'config/desktop', defaults)
+        shutil.copytree(PROJECT / 'config/hyprland-desktop', defaults, dirs_exist_ok=True)
+        (self.root / 'desktop-shell').write_text('hyprland\n')
+        self.run_session()
+        for name in ['hypr/hyprland.lua', 'hypr/aska-shell.lua', 'hypr/hypridle.conf',
+                     'hypr/hyprlock.conf', 'systemd/user/aska-polkit-agent.service']:
+            self.assertTrue((self.config / name).is_file(), name)
+        self.assertEqual((self.config / 'hypr/.aska-profile').read_text(), 'hyprland\n')
+        self.assertFalse((self.config / 'waybar').exists())
+        self.assertFalse((self.config / 'mimeapps.list').exists())
+        self.assertFalse((self.config / 'quickshell').exists())
 
     def test_chrome_defaults_are_seeded_without_overwriting_user_choices(self):
         import configparser
@@ -122,18 +138,23 @@ class LoginPolicyTests(unittest.TestCase):
 class DesktopSourceTests(unittest.TestCase):
     def test_incomplete_or_failed_source_inputs_stop_before_mutation(self):
         cases = [
-            ('waybar', 'config/desktop', 'missing', 'desktop'),
-            ('waybar', 'config/desktop/mimeapps.list', 'missing', 'desktop'),
-            ('waybar', 'config/desktop/hypr/hyprland.lua', 'unreadable', 'desktop'),
-            ('waybar', 'config/waybar-desktop', 'missing', 'waybar'),
-            ('waybar', 'config/waybar-desktop/waybar/style.css', 'missing', 'waybar'),
-            ('waybar', 'config/waybar-desktop/hypr', 'symlink-directory', 'waybar'),
+            ('hyprland-waybar', 'config/desktop', 'missing', 'desktop'),
+            ('hyprland-waybar', 'config/chrome/mimeapps.list', 'missing', 'chrome'),
+            ('hyprland-waybar', 'config/desktop/hypr/hyprland.lua', 'unreadable', 'desktop'),
+            ('hyprland-waybar', 'config/waybar-desktop', 'missing', 'waybar'),
+            ('hyprland-waybar', 'config/waybar-desktop/waybar/style.css', 'missing', 'waybar'),
+            ('hyprland-waybar', 'config/waybar-desktop/hypr', 'symlink-directory', 'waybar'),
+            ('hyprland', 'config/hyprland-desktop/hypr/aska-shell.lua', 'missing', 'hyprland'),
+            ('hyprland', 'config/hyprland-desktop/hypr/hyprlock.conf', 'unreadable', 'hyprland'),
+            ('hyprland', 'config/hyprland-desktop/hypr', 'symlink-directory', 'hyprland'),
             ('lucid', 'config/lucid-desktop/lucid/aska-prefs.json', 'unreadable', 'lucid'),
-            ('waybar', 'scripts/session/aska-hyprland', 'missing', 'desktop'),
+            ('hyprland-waybar', 'scripts/session/aska-hyprland', 'missing', 'desktop'),
             ('lucid', 'scripts/session/aska-lucid', 'missing', 'lucid'),
             ('lucid', 'scripts/session/aska-lucid-before-start', 'missing', 'lucid'),
             ('lucid', 'config/systemd/greetd-lucid.conf', 'missing', 'lucid'),
-            ('waybar', '', 'enumeration', 'desktop'),
+            ('hyprland-waybar', '', 'enumeration', 'desktop'),
+            ('hyprland', '', 'enumeration', 'hyprland'),
+            ('hyprland-waybar', '', 'enumeration', 'chrome'),
             ('lucid', '', 'enumeration', 'lucid'),
         ]
         for desktop, asset, fault, owner in cases:
@@ -143,7 +164,7 @@ class DesktopSourceTests(unittest.TestCase):
                     shutil.copytree(PROJECT / directory, root / directory)
                 shutil.copy(PROJECT / 'setup.sh', root / 'setup.sh')
                 system = root / 'system'
-                for name in ['desktop', 'lucid']:
+                for name in ['desktop', 'chrome', 'lucid']:
                     module = root / f'scripts/modules/{name}.sh'
                     module.write_text(module.read_text()
                                       .replace('/etc/', str(system / 'etc') + '/')
@@ -191,6 +212,8 @@ class DesktopSourceTests(unittest.TestCase):
 set -euo pipefail
 project_dir=$1
 source "$project_dir/scripts/modules/desktop.sh"
+source "$project_dir/scripts/modules/chrome.sh"
+source "$project_dir/scripts/modules/hyprland.sh"
 source "$project_dir/scripts/modules/waybar.sh"
 source "$project_dir/scripts/modules/lucid.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }

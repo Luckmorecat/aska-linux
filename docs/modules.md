@@ -80,11 +80,12 @@ the standalone saved rollback script.
 
 The data-only `module_exclusive` registry declares capabilities with one allowed
 provider. `modules_validate_selection` checks the complete resolved selection
-before loading feature code or checking the platform. The `waybar` and `lucid`
-modules both provide `desktop-shell`, so they cannot compose. `module_requires`
-declares shared implementation and context dependencies: SSH and desktop need
-admin first, and the shipped Waybar/Lucid shells need desktop first (Lucid also
-uses admin context). A prerequisite must be selected earlier in resolved order.
+before loading feature code or checking the platform. The `hyprland`, `waybar`
+and `lucid` modules provide `desktop-shell`, so they cannot compose.
+`module_requires` declares shared implementation and context dependencies: SSH
+and desktop need admin first, and the shipped Hyprland/Waybar/Lucid variants need
+desktop first (Lucid also uses admin context). A prerequisite must be selected
+earlier in resolved order.
 Independent future `desktop-shell` providers need not use the Hyprland core.
 The separate
 `module_package_conflicts` registry lists packages rejected during read-only
@@ -120,9 +121,11 @@ IDs; alphabetical loading order has no meaning.
 
 Before enabling SSH, its configure hook explicitly calls `module_admin_verify`
 and its own access verifier. This preserves the requirement that local password
-and sudo access work before SSH policy is activated. Desktop owns Chrome and
-login/display configuration. Guest integration and each GPU choice own their
-machine checks and descriptions; the runner verifies selected official packages.
+and sudo access work before SSH policy is activated. Desktop owns login/display
+configuration. The `chrome` module owns browser installation and starter MIME
+defaults; only Waybar and Lucid select it. Guest integration and each GPU choice
+own their machine checks and descriptions; the runner verifies selected official
+packages.
 
 ## Saved recovery
 
@@ -215,8 +218,9 @@ The first `# Description: ...` comment supplies each preset's description in
 `--help` and `--list-presets`. Listing reads these comments as literal text and
 never loads feature code. Presets without a description still list by name.
 Package manifests may be shared by presets; module IDs need not match preset
-names (`desktop-hyprland` composes `desktop` and `waybar`). A new registered
-module is inactive until a selected preset includes its `step`.
+names (`desktop-hyprland` composes `desktop`, `chrome` and `waybar` for the
+`hyprland-waybar` desktop). A new registered module is inactive until a selected
+preset includes its `step`.
 
 ## Registering a desktop
 

@@ -1,4 +1,4 @@
-# Description: Shared Hyprland, password login, browser, audio and portals
+# Description: Shared Hyprland, password login, terminal, audio and portals
 requires base
 packages presets/desktop-hyprland.txt
 step desktop

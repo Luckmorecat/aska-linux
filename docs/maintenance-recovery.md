@@ -37,11 +37,12 @@ snapshots, encryption, and Secure Boot are not implemented by this milestone.
 Use full upgrades; do not refresh package databases with `pacman -Sy` alone.
 To add an application, for example Firefox, use `sudo pacman -Syu firefox`.
 The base does not prescribe a browser, file manager, development tools, or games.
-The desktop preset includes Google Chrome downloaded directly from Google and
-verified against Google-signed repository metadata. `pacman -Syu` does not
+The `hyprland-waybar` and `lucid` desktops include Google Chrome downloaded
+directly from Google and verified against Google-signed repository metadata. `pacman -Syu` does not
 update it: after confirming any pending setup, run
 `sudo bash scripts/install-google-chrome.sh` from the source checkout to verify,
 package, and install its current version, then relaunch the browser.
+Minimal `hyprland` does not select a browser or manage browser defaults.
 See [Arch maintenance](https://wiki.archlinux.org/title/System_maintenance) and
 [the pacman manual](https://man.archlinux.org/man/pacman.8.en).
 

@@ -6,7 +6,8 @@ desktop experience.
 ## Language
 
 **Desktop**:
-A complete, selectable desktop experience, such as the Waybar or Lucid desktop.
+A selectable graphical desktop setup, such as minimal Hyprland,
+Hyprland with Waybar, or Lucid on Hyprland.
 A system can select one desktop alongside other capabilities.
 
 **Desktop alias**:

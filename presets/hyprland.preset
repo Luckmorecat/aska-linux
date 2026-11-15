@@ -1,0 +1,5 @@
+# Description: Minimal Hyprland with terminal, audio, portals, locking and authentication
+desktop hyprland
+requires hyprland-core
+packages presets/desktop-minimal.txt
+step hyprland

@@ -7,6 +7,8 @@ declare -A module_files=(
   [firewall]=firewall.sh
   [guest-agent]=guest-agent.sh
   [desktop]=desktop.sh
+  [chrome]=chrome.sh
+  [hyprland]=hyprland.sh
   [waybar]=waybar.sh
   [lucid]=lucid.sh
   [hardware-amd]=hardware-amd.sh
@@ -17,7 +19,9 @@ declare -A module_phases=(
   [ssh]='plan preflight backup configure verify'
   [firewall]='plan preflight backup configure verify'
   [guest-agent]='plan preflight configure verify'
-  [desktop]='plan preflight install backup configure verify'
+  [desktop]='plan preflight backup configure verify'
+  [chrome]='plan preflight install backup configure verify'
+  [hyprland]='plan preflight backup configure verify'
   [waybar]='plan preflight backup configure verify'
   [lucid]='plan preflight install backup configure verify'
   [hardware-amd]='plan'
@@ -27,17 +31,20 @@ declare -A module_phases=(
 declare -A module_state_files=([firewall]='ssh-source')
 declare -A module_loaded=() module_file_loaded=()
 # Exactly one provider may own an exclusive capability in a selection.
-declare -A module_exclusive=([waybar]=desktop-shell [lucid]=desktop-shell)
+declare -A module_exclusive=([hyprland]=desktop-shell [waybar]=desktop-shell [lucid]=desktop-shell)
 # Implementation/context prerequisites must already precede their consumers.
 # A desktop-shell provider need not use the shipped Hyprland desktop core.
 declare -A module_requires=(
   [ssh]=admin
   [desktop]=admin
+  [chrome]=desktop
+  [hyprland]=desktop
   [waybar]=desktop
   [lucid]='admin desktop'
 )
 # Runtime backends (polkitd, hypridle, PipeWire, portals) are shared dependencies.
 declare -A module_package_conflicts=(
+  [hyprland]='aska-lucid waybar mako dunst swaync fuzzel swayidle'
   [waybar]='aska-lucid dunst swaync swayidle'
   [lucid]='waybar mako dunst swaync fuzzel mate-polkit hyprlock swayidle'
 )

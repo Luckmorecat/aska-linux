@@ -43,6 +43,9 @@ declare -A preset_seen=() package_seen=() step_seen=()
         hooks = '\n'.join(f'module_waybar_{phase}() {{ :; }}'
                           for phase in ['plan', 'preflight', 'backup', 'configure', 'verify'])
         (self.root / 'scripts/modules/waybar.sh').write_text(hooks)
+        hooks = '\n'.join(f'module_chrome_{phase}() {{ :; }}'
+                          for phase in ['plan', 'preflight', 'install', 'backup', 'configure', 'verify'])
+        (self.root / 'scripts/modules/chrome.sh').write_text(hooks)
 
     def test_selection_is_data_only_then_each_phase_runs_once_in_dependency_order(self):
         self.write_modules('echo desktop-loaded')
@@ -59,7 +62,7 @@ done
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [
             'resolved', 'desktop-loaded', 'desktop-plan', 'desktop-preflight',
-            'desktop-install', 'desktop-backup', 'admin-configure',
+            'desktop-backup', 'admin-configure',
             'desktop-configure', 'desktop-verify'])
 
     def test_unselected_desktop_is_not_loaded_or_executed(self):
@@ -101,31 +104,31 @@ modules_run verify
         self.assertIn('Missing module hook: module_desktop_verify', result.stderr)
 
 
-class DesktopInstallPhaseTests(unittest.TestCase):
-    def run_desktop(self, installed):
+class ChromeInstallPhaseTests(unittest.TestCase):
+    def run_chrome(self, installed):
         return subprocess.run(['bash', '-c', r'''
 set -euo pipefail
-source "$1/scripts/modules/desktop.sh"
+source "$1/scripts/modules/chrome.sh"
 project_dir=$1
 admin_user=alex
 chrome_status=$2
 pacman() { [[ $* == '-Q google-chrome' ]]; return "$chrome_status"; }
 bash() { printf 'installer %s\n' "$*"; }
-module_desktop_plan
+module_chrome_plan
 echo plan-finished
-module_desktop_install
+module_chrome_install
 echo install-finished
 ''', 'test', str(PROJECT), str(0 if installed else 1)], text=True, capture_output=True)
 
     def test_plan_is_read_only_and_missing_chrome_is_installed_in_install_phase(self):
-        result = self.run_desktop(False)
+        result = self.run_chrome(False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Download Chrome from Google', result.stdout)
         self.assertLess(result.stdout.index('plan-finished'), result.stdout.index('installer '))
         self.assertEqual(result.stdout.count('installer '), 1)
 
     def test_existing_chrome_needs_no_install(self):
-        result = self.run_desktop(True)
+        result = self.run_chrome(True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('installer ', result.stdout)
         self.assertNotIn('Download Chrome', result.stdout)
@@ -175,6 +178,9 @@ module_desktop_verify() { record verify-desktop; }
             with (root / 'scripts/modules/waybar.sh').open('a') as script:
                 for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
                     script.write(f'\nmodule_waybar_{phase}() {{ :; }}\n')
+            with (root / 'scripts/modules/chrome.sh').open('a') as script:
+                for phase in ['preflight', 'backup', 'configure', 'verify']:
+                    script.write(f'\nmodule_chrome_{phase}() {{ :; }}\n')
             with (root / 'scripts/lib/transaction.sh').open('a') as script:
                 script.write(r'''
 save_file() { record "backup-$1"; }

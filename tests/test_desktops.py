@@ -29,12 +29,13 @@ check_platform() {
         return subprocess.run(['bash', str(self.root / 'setup.sh'), *args],
                               text=True, capture_output=True)
 
-    def test_default_and_explicit_lucid_select_only_one_complete_desktop(self):
+    def test_each_desktop_selects_only_its_own_shell_and_packages(self):
         for args, chosen, excluded in [
             ([], 'waybar', {'quickshell'}),
-            (['--desktop', 'waybar'], 'waybar', {'quickshell'}),
+            (['--desktop', 'hyprland-waybar'], 'waybar', {'quickshell'}),
             (['--desktop', 'default'], 'waybar', {'quickshell'}),
-            (['--desktop', 'hyprland'], 'waybar', {'quickshell'}),
+            (['--desktop', 'hyprland'], 'hyprland', {'waybar', 'mako', 'fuzzel', 'quickshell', 'base-devel', 'curl'}),
+            (['--preset', 'hyprland'], 'hyprland', {'waybar', 'quickshell'}),
             (['--desktop', 'lucid'], 'lucid', {'waybar', 'mako', 'fuzzel', 'mate-polkit', 'hyprlock'}),
             (['--desktop', 'lucid-shell'], 'lucid', {'waybar'}),
             (['--preset', 'desktop-hyprland', '--desktop', 'lucid'], 'lucid', {'waybar'}),
@@ -46,10 +47,20 @@ check_platform() {
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 lines = dict(line.split('=', 1) for line in result.stdout.splitlines())
-                self.assertEqual(lines['steps'].split(), ['admin', 'desktop', chosen])
+                expected = ['admin', 'desktop']
+                if chosen != 'hyprland':
+                    expected.append('chrome')
+                self.assertEqual(lines['steps'].split(), expected + [chosen])
                 packages = set(lines['packages'].split())
                 self.assertTrue({'hyprland', 'greetd', 'pipewire', 'polkit', 'hypridle'} <= packages)
                 self.assertTrue(packages.isdisjoint(excluded))
+
+    def test_minimal_desktop_never_loads_the_browser_or_other_shells(self):
+        for name in ['chrome', 'waybar', 'lucid']:
+            (self.root / f'scripts/modules/{name}.sh').write_text('exit 99\n')
+        result = self.run_setup('--desktop', 'hyprland')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('steps=admin desktop hyprland\n', result.stdout)
 
     def test_explicit_base_still_supports_a_system_without_a_desktop(self):
         result = self.run_setup('--preset', 'base')
@@ -58,18 +69,25 @@ check_platform() {
         self.assertNotIn('hyprland', result.stdout)
 
     def test_selector_replaces_direct_desktop_presets_in_either_direction(self):
-        for chosen, previous in [('lucid', 'desktop-hyprland'), ('waybar', 'lucid')]:
+        for chosen, previous, module in [
+            ('lucid', 'desktop-hyprland', 'lucid'),
+            ('hyprland-waybar', 'lucid', 'waybar'),
+            ('hyprland', 'desktop-hyprland', 'hyprland'),
+            ('hyprland-waybar', 'hyprland', 'waybar'),
+        ]:
             with self.subTest(chosen=chosen):
                 result = self.run_setup('--preset', 'security', '--preset', previous,
                                         '--preset', 'vm', '--desktop', chosen)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 selected = dict(line.split('=', 1) for line in result.stdout.splitlines())
-                self.assertEqual(selected['steps'].split(),
-                                 ['admin', 'firewall', 'desktop', chosen, 'guest-agent'])
+                expected = ['admin', 'firewall', 'desktop']
+                if module != 'hyprland':
+                    expected.append('chrome')
+                self.assertEqual(selected['steps'].split(), expected + [module, 'guest-agent'])
 
     def test_selector_does_not_override_conflicting_preset_dependencies(self):
         (self.root / 'presets/indirect.preset').write_text('requires lucid\n')
-        result = self.run_setup('--preset', 'indirect', '--desktop', 'waybar')
+        result = self.run_setup('--preset', 'indirect', '--desktop', 'hyprland-waybar')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('both provide desktop-shell', result.stderr)
         self.assertNotIn('steps=', result.stdout)
@@ -83,7 +101,7 @@ check_platform() {
         self.assertNotIn('steps=', result.stdout)
 
     def test_canonical_and_alias_selections_produce_identical_saved_selections(self):
-        for names in [('waybar', 'hyprland'), ('lucid', 'lucid-shell')]:
+        for names in [('hyprland-waybar', 'default'), ('lucid', 'lucid-shell')]:
             with self.subTest(names=names):
                 results = [self.run_setup('--desktop', name) for name in names]
                 for result in results:
@@ -100,13 +118,13 @@ check_platform() {
             with self.subTest(args=args):
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('steps=admin desktop lucid\n', result.stdout)
+                self.assertIn('steps=admin desktop chrome lucid\n', result.stdout)
         self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
 
     def test_invalid_missing_and_repeated_desktop_arguments_are_rejected(self):
         for args in [
             ['--desktop'], ['--desktop', ''], ['--desktop', '../lucid'],
-            ['--desktop', 'unknown'], ['--desktop', '$(touch unsafe)'],
+            ['--desktop', 'unknown'], ['--desktop', 'waybar'], ['--desktop', '$(touch unsafe)'],
             ['--desktop', 'lucid', '--desktop', 'waybar'],
             ['--desktop', 'lucid', '--desktop', 'lucid'], ['--lucid-desktop'],
             ['--preset', '', '--desktop', 'lucid'],
@@ -127,7 +145,8 @@ check_platform() {
             with self.subTest(flag=flag):
                 result = self.run_setup(flag)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('waybar (default)', result.stdout)
+                self.assertIn('hyprland-waybar (default)', result.stdout)
+                self.assertIn('Minimal Hyprland', result.stdout)
                 self.assertIn('lucid-shell', result.stdout)
                 self.assertIn('Example $(touch unsafe)', result.stdout)
                 self.assertNotIn('steps=', result.stdout)
@@ -137,8 +156,8 @@ check_platform() {
         path = self.root / 'presets/lucid.preset'
         original = path.read_text()
         for metadata, error in [
-            ('desktop waybar\n', 'Duplicate desktop name or alias'),
-            ('desktop extra\ndesktop-alias waybar\n', 'Duplicate desktop name or alias'),
+            ('desktop hyprland-waybar\n', 'Duplicate desktop name or alias'),
+            ('desktop extra\ndesktop-alias hyprland-waybar\n', 'Duplicate desktop name or alias'),
             ('desktop extra\ndesktop-alias hyprland\n', 'Duplicate desktop name or alias'),
             ('desktop extra\ndesktop-alias repeat\ndesktop-alias repeat\n', 'Duplicate desktop name or alias'),
             ('desktop extra\ndesktop-default yes\n', 'Multiple default desktops'),
@@ -188,7 +207,9 @@ check_platform() {
         self.assertIn('Invalid preset file', result.stderr)
 
     def test_incompatible_presets_fail_in_both_orders_before_platform_checks(self):
-        for names in [('desktop-hyprland', 'lucid'), ('lucid', 'desktop-hyprland')]:
+        for names in [('desktop-hyprland', 'lucid'), ('lucid', 'desktop-hyprland'),
+                      ('hyprland', 'desktop-hyprland'), ('desktop-hyprland', 'hyprland'),
+                      ('hyprland', 'lucid'), ('lucid', 'hyprland')]:
             with self.subTest(names=names):
                 result = self.run_setup('--preset', names[0], '--preset', names[1], '--apply')
                 self.assertNotEqual(result.returncode, 0)
@@ -217,6 +238,9 @@ modules_check_package_conflicts "$3"
             ('dunst', 'waybar', True), ('swaync', 'waybar', True),
             ('hypridle', 'lucid', False), ('polkit', 'lucid', False),
             ('pipewire', 'lucid', False), ('quickshell', 'waybar', False),
+            ('waybar', 'hyprland', True), ('aska-lucid', 'hyprland', True),
+            ('fuzzel', 'hyprland', True), ('hyprlock', 'hyprland', False),
+            ('mate-polkit', 'hyprland', False), ('pipewire', 'hyprland', False),
         ]:
             with self.subTest(installed=installed, shell=shell):
                 result = subprocess.run(['bash', '-c', program, 'test', str(PROJECT), installed, shell],

@@ -3,4 +3,5 @@ desktop lucid
 desktop-alias lucid-shell
 requires hyprland-core
 packages presets/desktop-lucid.txt
+step chrome
 step lucid

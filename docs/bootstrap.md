@@ -2,8 +2,9 @@
 
 `setup.sh` configures a booted x86-64 Arch installation. It defaults to a
 read-only preview of the Hyprland/Waybar desktop and accepts explicit, additive
-presets. `--desktop lucid` selects the Lucid alternative. It does not require
-the playground VM's hostname, disk layout, or installation markers.
+presets. `--desktop hyprland` selects minimal Hyprland; `--desktop lucid` selects
+the Lucid alternative. It does not require the playground VM's hostname, disk
+layout, or installation markers.
 Physical machines are the target; the VM is a testing playground.
 
 ## Starting point
@@ -43,7 +44,8 @@ disabled by omitting the preset.
 | `ssh` | `base` | OpenSSH, public key, key-only primary-user SSH on port 22; no root SSH |
 | `security` | `base` | UFW IPv4/IPv6 filtering, no inbound exceptions; with `ssh`, requires `--ssh-from IPV4` for one SSH exception |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
-| `desktop-hyprland` (default) | `base` | Hyprland, greetd/tuigreet password login, Google Chrome (verified Google download), starter configuration, audio, portals, locking, and graphical authentication |
+| `desktop-hyprland` (`--desktop hyprland-waybar`, default) | `base` | Hyprland with Waybar, Mako, Fuzzel, Google Chrome (verified Google download), password login, audio, portals, locking, and graphical authentication |
+| `hyprland` (`--desktop hyprland`) | `base` | Minimal Hyprland, Kitty, password login, audio, portals, Hyprlock, Hypridle and Mate Polkit; no browser, bar, launcher or notification shell |
 | `lucid` (`--desktop lucid`) | `base` | Shared Hyprland desktop with pinned Lucid replacing Waybar, Mako, Fuzzel, Hyprlock and the Mate authentication agent |
 | `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
 | `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
@@ -53,21 +55,23 @@ Use `./setup.sh --list-presets` to list them. Select more than one by repeating
 The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 
 With no preset arguments, the default desktop is selected from the registry
-(currently Waybar through `desktop-hyprland`). Explicit presets replace that
-default selection, so `--preset base` remains a minimal system without a desktop.
+(currently `hyprland-waybar` through `desktop-hyprland`). Explicit presets replace
+that default selection, so `--preset base` remains a minimal system without a desktop.
 `--desktop NAME` selects a registered desktop by canonical name or alias; it
 replaces directly requested desktop presets and adds that desktop alongside
 other presets. Conflicting dependencies still cause an error. For example:
 
 ```sh
 ./setup.sh --plan
-./setup.sh --desktop waybar --plan
+./setup.sh --desktop hyprland-waybar --plan
+./setup.sh --desktop hyprland --plan
 ./setup.sh --desktop lucid --plan
 ./setup.sh --preset security --preset vm --desktop lucid --plan
 ./setup.sh --list-desktops
 ```
 
-Aliases `hyprland` and `lucid-shell` select Waybar and Lucid respectively.
+`lucid-shell` is an alias for Lucid. `hyprland` is a separate minimal desktop,
+and the former `waybar` desktop name is now `hyprland-waybar`.
 `--desktop default` selects the registered default. Names, aliases and the
 single default come from preset metadata; adding a desktop needs no runner edits.
 The generic option replaces the earlier `--lucid-desktop` flag.
@@ -85,7 +89,8 @@ presets add the selected GPU stack; the runner does not choose a new kernel,
 filesystems, or a network manager. NVIDIA selection refuses systems without the
 standard `linux` package rather than installing another kernel as a dependency.
 See [hardware selection](hardware.md) for compatibility, reboot, and validation.
-See [the desktop guide](desktop-hyprland.md) for the optional Hyprland preset.
+See [the Waybar desktop guide](desktop-hyprland.md) or
+[the minimal Hyprland guide](desktop-minimal.md) for the chosen setup.
 Development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply

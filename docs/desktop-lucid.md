@@ -1,6 +1,7 @@
 # Lucid desktop
 
-Lucid is an alternative to the default compact Waybar desktop. Both use Aska's
+Lucid is a separate desktop choice from the default `hyprland-waybar` and
+[minimal Hyprland](desktop-minimal.md). Lucid and Waybar both use Aska's
 Hyprland, greetd/tuigreet password login, Chrome, audio, graphical administrator
 identity and portal configuration. Lucid owns the bar, notifications, application
 launcher, screen locker and graphical authentication agent. Hypridle remains a
@@ -29,8 +30,8 @@ sudo ./setup.sh --desktop lucid --verify
 ```
 
 Repeat the same user/preset/SSH arguments for each phase. No desktop selector
-defaults to Waybar when there are no explicit presets. `--preset base` alone
-continues to select an administration baseline without a desktop.
+defaults to `hyprland-waybar` when there are no explicit presets. `--preset base`
+alone continues to select an administration baseline without a desktop.
 `--desktop lucid-shell` is an alias for Lucid. Use `--list-desktops` to discover
 all registered names and aliases. The generic selector replaces the former
 `--lucid-desktop` option.
@@ -56,7 +57,8 @@ Clock app launchers. Integrations such as KDE Connect, SongRec music recognition
 and Pywal need their tools installed separately. The shell's settings show
 unavailable integrations.
 
-System starter files combine `config/desktop/` and `config/lucid-desktop/`.
+System starter files combine `config/desktop/`, `config/lucid-desktop/`, and
+`config/chrome/` for browser defaults.
 `/etc/aska/desktop-shell` records the selected desktop. At first login, the user
 launcher creates a private writable Lucid copy under `~/.config/quickshell`,
 seeds upstream defaults plus Aska's compact bar, numbered workspaces and
