@@ -172,6 +172,7 @@ are proposals to evaluate when their milestones arrive.
 - `vm/docs/lucid-desktop-validation.md` — fresh Arch validation of the default Waybar and explicit Lucid desktops.
 - `vm/docs/minimal-hyprland-validation.md` — fresh Arch validation of minimal Hyprland, portals, locking, recovery, and cold boot.
 - `vm/docs/niri-validation.md` — two fresh Arch Niri/Noctalia guests, password login/locking, measured audio, consumed sharing frames, and cold boot.
+- `vm/docs/gaming-validation.md` — gaming installation, GOverlay dependency fix, runtime probes, recovery, and virtual GPU limits.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
 - `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
 - `vm/docs/modular-setup-validation.md` — fresh-Arch validation of the modular runner and recovery lifecycle.

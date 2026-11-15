@@ -10,7 +10,7 @@ and 32-bit graphics libraries; there are no separate gaming GPU presets.
 | Purpose | Packages selected by `game` |
 | --- | --- |
 | Steam and game presentation | `steam`, `gamescope` |
-| Overlay and configuration | `mangohud`, `lib32-mangohud`, `goverlay` |
+| Overlay and configuration | `mangohud`, `lib32-mangohud`, `goverlay`, `which` (tool detection) |
 | Per-game performance settings | `gamemode`, `lib32-gamemode` |
 | Vulkan diagnostics | `vulkan-tools` |
 | Audio compatibility | `pipewire-alsa`, `openal` |
@@ -23,6 +23,10 @@ own Proton and runtime versions as needed. Log into Steam as the regular user
 and use Valve's Proton initially; game-specific compatibility choices belong
 in Steam. Installing these packages does not change Steam preferences or enable
 tools for every game.
+
+GOverlay uses `which` to detect MangoHud, so the preset includes it explicitly.
+Its current first-launch setup also downloads optional graphics components into
+the user's profile; those downloads are separate from Aska's package transaction.
 
 ## Enable multilib first
 
@@ -113,6 +117,10 @@ or Bluetooth service changes are applied by `game`.
 Automated checks cover selection composition and multilib refusal before
 account/package changes. `--verify` checks selected packages and repository
 configuration; it does not log into Steam, launch a game or measure rendering.
+The [VM validation record](../vm/docs/gaming-validation.md) covers actual
+installation/confirmation, reapply/rollback, cold boot, Steam/GOverlay startup,
+64/32-bit rendering, audio flow and the GOverlay `which` dependency fix. It also
+records the virtual GPU's Gamescope/MangoApp and CPU-governor limitations.
 Physical gaming acceptance remains pending. On the intended machine, test:
 
 - Hardware Vulkan rendering (`vulkaninfo --summary`), native and Proton games,

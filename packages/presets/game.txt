@@ -4,6 +4,8 @@ gamescope
 mangohud
 lib32-mangohud
 goverlay
+# GOverlay invokes which when detecting MangoHud and other installed tools.
+which
 gamemode
 lib32-gamemode
 vulkan-tools
