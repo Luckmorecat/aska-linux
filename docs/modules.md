@@ -13,7 +13,9 @@ resolver; filenames do not determine execution order.
 `setup.sh` enables strict Bash error handling, locates the checkout, and calls
 `setup_main` from `scripts/lib/runner.sh`. The runner owns CLI parsing and the
 workflow; `bootstrap.sh` supplies shared host eligibility and verification,
-`presets.sh` resolves data, and `transaction.sh` owns recovery.
+`presets.sh` resolves data, `desktops.sh` discovers desktop names/aliases/defaults,
+and `transaction.sh` owns recovery. The runner accepts `--desktop NAME` and calls
+the generic resolver; it contains no desktop names or variant replacement rules.
 
 The apply sequence is: resolve/load selected modules → preflight options →
 platform check → preflight unprivileged → preflight account → plan output →
@@ -187,5 +189,43 @@ The first `# Description: ...` comment supplies each preset's description in
 `--help` and `--list-presets`. Listing reads these comments as literal text and
 never loads feature code. Presets without a description still list by name.
 Package manifests may be shared by presets; module IDs need not match preset
-names (`desktop-hyprland` selects `desktop`). A new registered module is inactive
-until a selected preset includes its `step`.
+names (`desktop-hyprland` composes `desktop` and `waybar`). A new registered
+module is inactive until a selected preset includes its `step`.
+
+## Registering a desktop
+
+A desktop is a complete selectable preset. Its modules implement the behavior;
+its preset registers the name and aliases used by the CLI. For example:
+
+```text
+# Description: Hyprland with an example shell
+desktop example
+desktop-alias example-ui
+requires hyprland-core
+packages presets/example-desktop.txt
+step example-shell
+```
+
+Register `example-shell` in `module_files` and `module_phases` as for any other
+module, and declare `module_exclusive[example-shell]=desktop-shell`. The preset
+must resolve to a module providing that capability. Implement its required
+configuration and recovery hooks. This is enough to make `--desktop example`
+and `--desktop example-ui` select the new variant without runner changes.
+
+`desktop-default yes` marks the default desktop. Exactly one registration must
+have it; change that metadata to change the default. `default` is a reserved
+alias that always resolves to that registration. Canonical names and aliases
+must be unique, use lowercase names with digits/hyphens, and cannot be `default`.
+Multiple aliases use repeated `desktop-alias` lines.
+
+`--help` and `--list-desktops` discover registrations using only preset data.
+Malformed registrations, duplicate names/aliases/defaults and symlinked preset
+files are rejected. Module files remain unloaded during discovery. The selector
+normalizes aliases to one preset and replaces directly requested desktop presets
+in place, preserving the order of other selections. Preset dependencies remain
+explicit: a dependency on an incompatible desktop is rejected by capability
+validation rather than rewritten. Selecting two registered desktops is rejected
+even when both reuse the same shell module; compose a shared core when defining
+a variant instead of depending on another complete desktop. Without a selector,
+explicit presets retain their existing meaning; with no presets, the registered
+default is selected.

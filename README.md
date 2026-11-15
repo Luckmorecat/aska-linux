@@ -59,12 +59,16 @@ user is managed; multi-account provisioning has been removed. The Hyprland
 desktop is available as an optional preset.
 
 With no `--preset` arguments, `./setup.sh` selects the Hyprland desktop with
-the compact Waybar design. Add `--lucid-desktop` to install the
+the compact Waybar design. Add `--desktop lucid` to install the
 [Lucid desktop](docs/desktop-lucid.md) instead. Explicit presets remain additive:
 `--preset base` alone still selects only the administration baseline. When
 combining security, VM or hardware presets, include `--preset desktop-hyprland`
-for Waybar, or use `--lucid-desktop` for Lucid. Both desktops share the login,
-browser, audio and portal setup; competing shell selections/packages are refused.
+for Waybar, or use `--desktop lucid` for Lucid. `--list-desktops` lists registered
+names and aliases; `--desktop waybar` selects Waybar explicitly. Both desktops
+share the login, browser, audio and portal setup; competing shell selections/packages are refused.
+Desktop names, aliases and the default are registered in preset metadata;
+adding another desktop does not require changing the runner. See
+[desktop registration](docs/modules.md#registering-a-desktop).
 
 See [maintenance and recovery](docs/maintenance-recovery.md) for updates, console
 recovery, and tested backup restoration.

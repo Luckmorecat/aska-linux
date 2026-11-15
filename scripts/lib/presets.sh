@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Presets and manifests are data, never sourced or evaluated.
 source "${BASH_SOURCE[0]%/*}/modules.sh"
+source "${BASH_SOURCE[0]%/*}/desktops.sh"
 
 list_presets() {
   local path name line description
@@ -54,6 +55,8 @@ load_preset() {
     case $directive in
       requires) dependencies+=("$value") ;;
       packages) manifests+=("$value") ;;
+      desktop|desktop-alias|desktop-default)
+        desktop_validate_metadata "$directive" "$value" "$extra" "$name" ;;
       step)
         module_known "$value" || die "Unknown step: $value"
         tasks+=("$value") ;;
@@ -74,3 +77,11 @@ load_preset() {
 }
 
 has_step() { [[ ${step_seen[$1]+yes} ]]; }
+
+resolve_presets() {
+  local preset
+  desktops_resolve_request "$1"
+  for preset in "${requested_presets[@]}"; do load_preset "$preset"; done
+  modules_validate_selection
+  desktops_validate_selection
+}

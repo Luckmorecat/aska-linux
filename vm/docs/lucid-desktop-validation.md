@@ -3,6 +3,10 @@
 Validated on 15 November 2026 in two independent fresh Arch VMs. The existing
 playground was not used as an installation source or modified by these tests.
 
+The original installation commands below used the earlier `--lucid-desktop`
+option. Its current equivalent is `--desktop lucid`; the registered selector
+resolves to the same desktop preset and modules.
+
 ## Installation paths
 
 Each guest started with its own blank 80 GiB qcow2 disk, UEFI, four vCPUs,
@@ -75,3 +79,20 @@ are excluded from Git. This validates VM installation and session behavior,
 not physical GPUs, Wi-Fi, Bluetooth pairing, suspend or arbitrary third-party
 desktop migrations. See [the Lucid guide](../../docs/desktop-lucid.md) for the
 supported integration scope and remaining optional tools.
+
+## Registered desktop selector
+
+The later registry refactor replaces the module-specific flag with
+`--desktop NAME`. Both installed test VMs passed read-only planning and full
+verification using their canonical names and aliases (`waybar`/`hyprland` and
+`lucid`/`lucid-shell`). Canonical and alias plans matched byte-for-byte; Waybar's
+implicit-default plan matched too. Snapshots before and after planning showed
+unchanged configuration contents, package versions and enabled system units.
+The test VMs were shut down afterward.
+
+87 automated tests pass after the refactor. The added checks cover data-only
+registration discovery, alias/default changes, name collisions, conflicting
+dependencies, two desktop variations reusing one provider, and registration of
+a third desktop that runs the lifecycle without modifying the runner.
+Registry test logs live under ignored `.local/desktop-registry/`; each VM's
+selector validation log remains under `.local/lucid-desktop/`.

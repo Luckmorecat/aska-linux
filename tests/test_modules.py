@@ -279,6 +279,20 @@ module_sample_tool_verify() { record verify-sample; }
                 self.assertEqual(self.trace(), [])
                 self.assertFalse((self.root / 'state').exists())
 
+    def test_new_desktop_and_alias_run_the_lifecycle_without_runner_edits(self):
+        runner = (self.root / 'scripts/lib/runner.sh').read_bytes()
+        preset = self.root / 'presets/sample-tool.preset'
+        preset.write_text(preset.read_text() + 'desktop sample\ndesktop-alias future-ui\n')
+        with (self.root / 'scripts/lib/modules.sh').open('a') as registry:
+            registry.write("\nmodule_exclusive[sample-tool]=desktop-shell\n")
+        result = self.run_cli('--apply', '--desktop', 'future-ui')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.trace(), [
+            'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
+            'watchdog', 'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample'])
+        self.assertIn('example-package', result.stdout)
+        self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
+
     def test_install_failure_stops_before_backup_watchdog_and_configuration(self):
         result = self.run_cli('--apply', '--preset', 'sample-tool', failure='install')
         self.assertNotEqual(result.returncode, 0)

@@ -45,7 +45,7 @@ modules_validate_selection() {
     done
   done
   if has_step desktop; then
-    [[ ${providers[desktop-shell]+selected} ]] || die 'Hyprland requires a desktop shell; select desktop-hyprland or --lucid-desktop'
+    [[ ${providers[desktop-shell]+selected} ]] || die 'Desktop core requires a desktop shell; select --desktop NAME or a complete desktop preset'
   fi
 }
 

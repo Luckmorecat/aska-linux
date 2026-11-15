@@ -11,26 +11,29 @@ dependency and is configured by Lucid; the Polkit daemon remains shared.
 On a fresh, booted Arch installation, from a separate local console:
 
 ```sh
-./setup.sh --lucid-desktop --plan
-sudo ./setup.sh --lucid-desktop --apply
+./setup.sh --desktop lucid --plan
+sudo ./setup.sh --desktop lucid --apply
 ```
 
 Use `--user NAME` for another primary account. Add optional security, SSH, VM or
-GPU presets as in [bootstrap](bootstrap.md). `--lucid-desktop` adds the desktop
-even with other presets and replaces an explicit `--preset desktop-hyprland`.
+GPU presets as in [bootstrap](bootstrap.md). `--desktop lucid` adds the desktop
+even with other presets and replaces a directly requested desktop preset.
 The equivalent standalone preset is `--preset lucid`.
 
 Test a new local password login and password-required sudo, then confirm within
 ten minutes, before rebooting:
 
 ```sh
-sudo ./setup.sh --lucid-desktop --confirm
-sudo ./setup.sh --lucid-desktop --verify
+sudo ./setup.sh --desktop lucid --confirm
+sudo ./setup.sh --desktop lucid --verify
 ```
 
 Repeat the same user/preset/SSH arguments for each phase. No desktop selector
 defaults to Waybar when there are no explicit presets. `--preset base` alone
 continues to select an administration baseline without a desktop.
+`--desktop lucid-shell` is an alias for Lucid. Use `--list-desktops` to discover
+all registered names and aliases. The generic selector replaces the former
+`--lucid-desktop` option.
 
 ## Package and configuration ownership
 

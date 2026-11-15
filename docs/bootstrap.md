@@ -2,7 +2,7 @@
 
 `setup.sh` configures a booted x86-64 Arch installation. It defaults to a
 read-only preview of the Hyprland/Waybar desktop and accepts explicit, additive
-presets. `--lucid-desktop` selects the Lucid alternative. It does not require
+presets. `--desktop lucid` selects the Lucid alternative. It does not require
 the playground VM's hostname, disk layout, or installation markers.
 Physical machines are the target; the VM is a testing playground.
 
@@ -44,7 +44,7 @@ disabled by omitting the preset.
 | `security` | `base` | UFW IPv4/IPv6 filtering, no inbound exceptions; with `ssh`, requires `--ssh-from IPV4` for one SSH exception |
 | `vm` | `base` | QEMU guest agent, started when its virtio channel exists |
 | `desktop-hyprland` (default) | `base` | Hyprland, greetd/tuigreet password login, Google Chrome (verified Google download), starter configuration, audio, portals, locking, and graphical authentication |
-| `lucid` (`--lucid-desktop`) | `base` | Shared Hyprland desktop with pinned Lucid replacing Waybar, Mako, Fuzzel, Hyprlock and the Mate authentication agent |
+| `lucid` (`--desktop lucid`) | `base` | Shared Hyprland desktop with pinned Lucid replacing Waybar, Mako, Fuzzel, Hyprlock and the Mate authentication agent |
 | `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
 | `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
 
@@ -52,18 +52,28 @@ Use `./setup.sh --list-presets` to list them. Select more than one by repeating
 `--preset`. Dependencies and overlapping packages/steps are applied once.
 The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 
-With no preset arguments, the default selection is `desktop-hyprland`.
-Explicit presets replace that default selection, so `--preset base` remains a
-minimal system without a desktop. `--lucid-desktop` always adds Lucid and
-replaces any explicitly requested `desktop-hyprland` selection. For example:
+With no preset arguments, the default desktop is selected from the registry
+(currently Waybar through `desktop-hyprland`). Explicit presets replace that
+default selection, so `--preset base` remains a minimal system without a desktop.
+`--desktop NAME` selects a registered desktop by canonical name or alias; it
+replaces directly requested desktop presets and adds that desktop alongside
+other presets. Conflicting dependencies still cause an error. For example:
 
 ```sh
 ./setup.sh --plan
-./setup.sh --lucid-desktop --plan
-./setup.sh --preset security --preset vm --lucid-desktop --plan
+./setup.sh --desktop waybar --plan
+./setup.sh --desktop lucid --plan
+./setup.sh --preset security --preset vm --desktop lucid --plan
+./setup.sh --list-desktops
 ```
 
-Repeat the flag for apply, confirm and verify. Selecting `lucid` and
+Aliases `hyprland` and `lucid-shell` select Waybar and Lucid respectively.
+`--desktop default` selects the registered default. Names, aliases and the
+single default come from preset metadata; adding a desktop needs no runner edits.
+The generic option replaces the earlier `--lucid-desktop` flag.
+
+Repeat the desktop selection for apply, confirm and verify. Canonical names and
+aliases resolve to the same presets, including for confirmation. Selecting `lucid` and
 `desktop-hyprland` together without the selector is an error. Their shared
 dependency, `hyprland-core`, is an internal composition preset; select a complete
 desktop rather than that dependency alone. See [Lucid installation and
@@ -254,6 +264,11 @@ unknown steps, symlinked files, and dependency cycles. Each `step` selects a
 module registered in `scripts/lib/modules.sh`; defining a preset does not allow
 arbitrary shell execution. Add a `# Description: ...` comment for the description
 shown by `--help` and `--list-presets`.
+
+Desktop presets can also declare `desktop NAME`, repeated `desktop-alias NAME`
+entries, and `desktop-default yes` on exactly one desktop. These declarations
+register selection names without executing module code. `--list-desktops` reads
+that registry. See [desktop registration](modules.md#registering-a-desktop).
 
 `setup.sh` delegates the workflow to `scripts/lib/runner.sh`. Feature modules in
 `scripts/modules/` own descriptions, checks, special installation, backups,

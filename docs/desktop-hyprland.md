@@ -6,7 +6,7 @@ human accounts. No SSH key is needed. Remote access is a separate `ssh` preset;
 local password login does not enable password authentication over SSH.
 
 This is the default when no preset arguments are supplied. Use
-`--lucid-desktop` to choose the [Lucid desktop](desktop-lucid.md) instead;
+`--desktop lucid` to choose the [Lucid desktop](desktop-lucid.md) instead;
 explicit `--preset base` still supports installation without a desktop.
 
 ## Install

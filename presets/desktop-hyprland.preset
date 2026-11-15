@@ -1,4 +1,7 @@
-# Description: Hyprland with the compact Waybar desktop (default)
+# Description: Hyprland with the compact Waybar desktop
+desktop waybar
+desktop-alias hyprland
+desktop-default yes
 requires hyprland-core
 packages presets/desktop-waybar.txt
 step waybar

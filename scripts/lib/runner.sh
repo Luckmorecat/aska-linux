@@ -9,12 +9,13 @@ usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
                   [--preset NAME]... [--user NAME]
-                  [--lucid-desktop]
+                  [--desktop NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
+       ./setup.sh --list-desktops
 
-Default: read-only plan, Hyprland/Waybar desktop, one sudo user named admin.
---lucid-desktop selects Lucid instead of the Waybar desktop. Explicit presets
+Default: read-only plan, registered default desktop, one sudo user named admin.
+--desktop selects a registered desktop by name or alias. Explicit presets
 remain opt-in; --preset base alone installs no desktop.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
@@ -27,17 +28,19 @@ then repeat the same preset,
 admin and SSH-source arguments with --confirm within 10 minutes, before reboot.
 No passwords are accepted as command-line options or saved by the runner.
 USAGE
+  printf '\nDesktops:\n'
+  list_desktops
   printf '\nPresets:\n'
   list_presets
 }
 
 setup_main() {
-  local preset package version
+  local package version
   mode=plan
   mode_set=false
   admin_user=admin
   user_selected=false
-  lucid_desktop=false
+  desktop_choice=
   key_file=
   public_key=
   ssh_source=
@@ -49,14 +52,18 @@ setup_main() {
     case $1 in
       --help|-h) usage; exit 0 ;;
       --list-presets) list_presets; exit 0 ;;
-      --lucid-desktop) lucid_desktop=true; shift ;;
+      --list-desktops) list_desktops; exit 0 ;;
       --plan|--apply|--confirm|--verify|--rollback)
         [[ $mode_set == false ]] || die 'Select exactly one operation'
         mode=${1#--}; mode_set=true; shift ;;
-      --preset|--user|--admin|--ssh-key|--ssh-from)
+      --preset|--desktop|--user|--admin|--ssh-key|--ssh-from)
         (($# >= 2)) || die "Missing value for $1"
         case $1 in
           --preset) requested_presets+=("$2") ;;
+          --desktop)
+            [[ -z $desktop_choice ]] || die 'Select --desktop only once'
+            [[ -n $2 ]] || die 'Missing desktop name'
+            desktop_choice=$2 ;;
           --user|--admin)
             [[ $user_selected == false ]] || die 'Select the primary user only once (--user or --admin)'
             admin_user=$2; user_selected=true ;;
@@ -81,19 +88,8 @@ setup_main() {
     printf 'Previous managed configuration restored.\n'
     exit 0
   fi
-  ((${#requested_presets[@]})) || requested_presets=(desktop-hyprland)
-  if [[ $lucid_desktop == true ]]; then
-    # A desktop selector also works alongside the existing desktop preset.
-    for preset in "${!requested_presets[@]}"; do
-      if [[ ${requested_presets[$preset]} == desktop-hyprland ]]; then
-        requested_presets[$preset]=lucid
-      fi
-    done
-    requested_presets+=(lucid)
-  fi
-  for preset in "${requested_presets[@]}"; do load_preset "$preset"; done
+  resolve_presets "$desktop_choice"
   has_step admin || die 'Presets must include the base admin step'
-  modules_validate_selection
   modules_load_selected
   modules_run preflight options
   check_platform
