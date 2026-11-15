@@ -63,6 +63,9 @@ seeds upstream defaults plus Aska's compact bar, numbered workspaces and
 five-minute idle lock, and copies theme/wallpaper helpers and a shell-only
 Matugen template. App launchers are registered without taking over MIME defaults
 or file chooser portals.
+The shared launcher copies starter files first, then runs Lucid's managed
+`/etc/aska/session-before-start` hook to invoke `aska-lucid --seed`. Hyprland
+starts only after onboarding succeeds; a failed seed can be retried at login.
 It refuses an existing unmanaged Quickshell profile. Existing settings survive
 subsequent logins and reapplication. Upstream currently requires the default
 `~/.config` location; an alternative `XDG_CONFIG_HOME` is refused for Lucid.
@@ -76,7 +79,8 @@ The module enables BlueZ and loads the kernel's Bluetooth core at boot, even
 without an adapter. A managed greetd dependency starts the backend at login
 even when no hardware activates `bluetooth.target`. This lets Lucid's device queries finish promptly in VMs;
 actual pairing and radio operation require physical-hardware testing. Bluetooth
-service state, the module-load file and login dependency participate in configuration rollback.
+service state, the module-load file, login dependency and onboarding hook
+participate in configuration rollback.
 Some desktop dependencies pull in the OpenSSH package for client support. This
 does not enable sshd or change Aska's opt-in SSH policy.
 
@@ -101,7 +105,11 @@ declares these conflicts to pacman. Shared Hypridle, Polkit, audio and portal
 packages are allowed.
 
 Aska refuses changing a configured desktop or adopting an existing personal
-Hyprland/Quickshell profile for Lucid. It does not remove competing packages,
+Hyprland/Quickshell profile for Lucid. After rollback, the same pinned Lucid
+profile can resume when its Hyprland config was seeded by Aska at login (recorded
+in `~/.config/hypr/.aska-profile`). Edited settings remain untouched. A matching
+Quickshell pin alone does not establish that provenance; unknown, symlinked or
+incompatible profiles still require manual review. It does not remove competing packages,
 disable arbitrary personal autostarts or migrate existing desktops. Review such
 a migration separately. Selecting a module controls Aska's installation; users
 can still install or configure other software manually afterward.

@@ -154,6 +154,7 @@ setup_main() {
       [[ $(passwd -S root | awk '{print $2}') == L ]] || die 'Root password is not locked; complete access confirmation'
       exit 0 ;;
   esac
+  [[ ! -e $state/confirming ]] || die 'Confirmation is unfinished; repeat the matching --confirm before applying again'
   [[ ! -e $state/pending ]] || die 'An apply is pending; confirm it or run --rollback'
   root_preflight
   pacman -Syu --needed "${packages[@]}"

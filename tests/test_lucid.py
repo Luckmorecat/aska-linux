@@ -109,5 +109,146 @@ class LucidSeedTests(unittest.TestCase):
         self.assertEqual(personal.read_text(), '# personal wallpaper helper\n')
 
 
+    def test_login_profile_survives_system_rollback_and_same_desktop_reapply(self):
+        system = self.root / 'system'
+        project = self.root / 'project'
+        shutil.copytree(PROJECT / 'config', project / 'config')
+        shutil.copytree(PROJECT / 'scripts/session', project / 'scripts/session')
+        (self.origin / 'ASKA_COMMIT').write_text('d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00\n')
+        # Redirect only system filesystem and command boundaries. Use the real
+        # configure, backup, saved rollback, login seed and reapply preflight.
+        for name in ['desktop', 'lucid']:
+            code = (PROJECT / f'scripts/modules/{name}.sh').read_text()
+            code = code.replace('/etc/', str(system / 'etc') + '/')
+            code = code.replace('/usr/local/', str(system / 'usr/local') + '/')
+            code = code.replace('/$file', '${TEST_SYSTEM}/$file')
+            (project / (name + '.sh')).write_text(code)
+        common = project / 'scripts/session/aska-hyprland'
+        common.write_text(common.read_text()
+                          .replace('defaults=/etc/aska/desktop', 'defaults="' + str(system / 'etc/aska/desktop') + '"')
+                          .replace('/etc/aska/desktop-shell', str(system / 'etc/aska/desktop-shell'))
+                          .replace('/etc/aska/session-before-start', str(system / 'etc/aska/session-before-start')))
+        hook = project / 'scripts/session/aska-lucid-before-start'
+        hook.write_text(hook.read_text().replace('/usr/local/bin/aska-lucid', str(system / 'usr/local/bin/aska-lucid')))
+        shutil.copy(self.launcher, project / 'scripts/session/aska-lucid')
+        transaction_lib = project / 'transaction.sh'
+        transaction_lib.write_text((PROJECT / 'scripts/lib/transaction.sh').read_text()
+                                   .replace('/$relative', '${TEST_SYSTEM}/$relative')
+                                   .replace('state=/var/lib/aska', 'state="$TEST_STATE"'))
+        commands = self.root / 'bin'
+        commands.mkdir()
+        for name, body in {
+            'systemctl': 'printf "%s\\n" "$*" >> "$TEST_SERVICES"\ncase $1 in get-default) echo multi-user.target;; is-enabled) echo disabled; exit 1;; is-active) echo inactive; exit 3;; esac\n',
+            'chown': ':\n', 'modprobe': ':\n', 'logger': ':\n',
+            'vercmp': 'echo 1\n',
+            'start-hyprland': 'test -f "$HOME/.config/hypr/hyprland.lua" && test -f "$HOME/.config/quickshell/lucidprefs/prefs.json" || exit 9\necho session-started\n',
+        }.items():
+            command = commands / name
+            command.write_text('#!/bin/sh\n' + body)
+            command.chmod(0o755)
+        state = self.root / 'state'
+        (state / 'backups').mkdir(parents=True)
+        services = self.root / 'services'
+        env = {**self.env, 'TEST_SYSTEM': str(system), 'TEST_STATE': str(state),
+               'TEST_SERVICES': str(services),
+               'PATH': str(commands) + ':' + os.environ['PATH']}
+        program = r"""
+set -euo pipefail
+project_dir=$1
+source "$project_dir/desktop.sh"
+source "$project_dir/lucid.sh"
+source "$project_dir/transaction.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+modules_check_package_conflicts() { :; }
+modules_run() { "module_desktop_$1"; "module_lucid_$1"; }
+arm_rollback() { :; }
+pacman() { echo 'hyprland 0.57'; }
+state=$TEST_STATE
+admin_user=alex
+admin_home=$HOME
+ssh_source=
+selected_presets=(base hyprland-core lucid)
+mode=apply
+module_lucid_preflight privileged
+if [[ $2 == apply ]]; then
+  begin_transaction
+  module_desktop_configure
+  module_lucid_configure
+  trap - EXIT
+fi
+"""
+        def run(action):
+            return subprocess.run(['bash', '-c', program, 'test', str(project), action],
+                                  env=env, text=True, capture_output=True)
+
+        managed_hook = system / 'etc/aska/session-before-start'
+        managed_hook.parent.mkdir(parents=True)
+        managed_hook.symlink_to(self.root / 'unrelated-hook')
+        result = run('preflight')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Refusing symlinked desktop path', result.stderr)
+        managed_hook.unlink()
+        result = run('apply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Variant onboarding failure must stop the actual selected login path.
+        overrides = self.config / 'lucid/aska-prefs.json'
+        overrides.write_text('invalid JSON')
+        login = subprocess.run(['bash', str(system / 'usr/local/bin/aska-hyprland')],
+                               env=env, text=True, capture_output=True)
+        self.assertNotEqual(login.returncode, 0)
+        self.assertNotIn('session-started', login.stdout)
+        self.assertFalse((self.config / 'quickshell').exists())
+        # Retrying with missing overrides proves shared starters are copied
+        # before the variant needs them, and runtime exists before Hyprland.
+        overrides.unlink()
+        login = subprocess.run(['bash', str(system / 'usr/local/bin/aska-hyprland')],
+                               env=env, text=True, capture_output=True)
+        self.assertEqual(login.returncode, 0, login.stderr)
+        self.assertIn('session-started', login.stdout)
+        marker = self.config / 'hypr/.aska-profile'
+        self.assertEqual(marker.read_text(), 'lucid\n')
+        preferences = self.config / 'quickshell/lucidprefs/prefs.json'
+        preferences.write_text('{"personal": true}\n')
+        main = self.config / 'hypr/hyprland.lua'
+        main.write_text('-- personal Aska compositor settings\n')
+        backup = Path((state / 'pending').read_text().strip())
+        services.write_text('')
+        restored = subprocess.run(['bash', str(backup / 'rollback.sh')], env=env,
+                                  text=True, capture_output=True)
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertFalse((system / 'etc/aska/desktop-shell').exists())
+        self.assertFalse((system / 'usr/local/bin/aska-lucid').exists())
+        for path in ['etc/aska/session-before-start', 'etc/modules-load.d/aska-lucid.conf',
+                     'etc/systemd/system/greetd.service.d/50-aska-lucid.conf']:
+            self.assertFalse((system / path).exists(), path)
+        restored_services = services.read_text().splitlines()
+        self.assertLess(restored_services.index('daemon-reload'),
+                        restored_services.index('stop greetd.service', 1))
+        self.assertIn('disable bluetooth.service', restored_services)
+        self.assertIn('stop bluetooth.service', restored_services)
+        result = run('apply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(preferences.read_text(), '{"personal": true}\n')
+        self.assertEqual(main.read_text(), '-- personal Aska compositor settings\n')
+        # Simulate a retained profile again to exercise the admission boundary.
+        (system / 'etc/aska/desktop-shell').unlink()
+        marker.unlink()
+        result = run('preflight')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('personal Hyprland', result.stderr)
+        marker.write_text('lucid\n')
+        pin = self.config / 'quickshell/ASKA_COMMIT'
+        pin.write_text('incompatible\n')
+        result = run('preflight')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Quickshell', result.stderr)
+        pin.write_text((self.origin / 'ASKA_COMMIT').read_text())
+        main.unlink()
+        main.symlink_to(self.root / 'unrelated.lua')
+        result = run('preflight')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('personal Hyprland', result.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

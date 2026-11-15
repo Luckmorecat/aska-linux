@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Shared starter files have been copied; finish onboarding before Hyprland starts.
+set -euo pipefail
+exec /usr/local/bin/aska-lucid --seed

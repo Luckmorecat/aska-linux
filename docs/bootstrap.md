@@ -181,7 +181,12 @@ sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
 
 Repeat `--preset vm` here if it was selected during apply. You may omit
 `--ssh-key` after the key has been installed. Confirmation verifies the settings,
-locks the root password, records the selected admin, and cancels rollback.
+prepares the selected metadata and atomically retires pending rollback before
+locking the root password. This preserves the verified sudo route even if
+confirmation is interrupted. An unfinished confirmation retains a root-only
+receipt; repeat the same `--confirm` command to finish, even if the timer has
+already stopped. A new apply is refused until confirmation finishes. Errors
+before that boundary leave root unchanged and the pending rollback available.
 The command is your explicit assertion that a fresh admin login and sudo worked;
 it cannot prove possession of the private key by itself.
 

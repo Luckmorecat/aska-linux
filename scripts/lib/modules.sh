@@ -28,6 +28,14 @@ declare -A module_state_files=([firewall]='ssh-source')
 declare -A module_loaded=() module_file_loaded=()
 # Exactly one provider may own an exclusive capability in a selection.
 declare -A module_exclusive=([waybar]=desktop-shell [lucid]=desktop-shell)
+# Implementation/context prerequisites must already precede their consumers.
+# A desktop-shell provider need not use the shipped Hyprland desktop core.
+declare -A module_requires=(
+  [ssh]=admin
+  [desktop]=admin
+  [waybar]=desktop
+  [lucid]='admin desktop'
+)
 # Runtime backends (polkitd, hypridle, PipeWire, portals) are shared dependencies.
 declare -A module_package_conflicts=(
   [waybar]='aska-lucid dunst swaync swayidle'
@@ -35,9 +43,14 @@ declare -A module_package_conflicts=(
 )
 
 modules_validate_selection() {
-  local module capability previous
-  local -A providers=()
+  local module prerequisite capability previous
+  local -A providers=() earlier=()
   for module in "${steps[@]}"; do
+    for prerequisite in ${module_requires[$module]:-}; do
+      has_step "$prerequisite" || die "Module $module requires module $prerequisite"
+      [[ ${earlier[$prerequisite]+selected} ]] || die "Module $prerequisite must precede module $module"
+    done
+    earlier[$module]=1
     for capability in ${module_exclusive[$module]:-}; do
       previous=${providers[$capability]:-}
       [[ -z $previous || $previous == "$module" ]] || die "Conflicting modules: $previous and $module both provide $capability; select one desktop"
@@ -101,10 +114,10 @@ modules_run() {
 }
 
 modules_confirm_state() {
-  local module file
+  local destination=${1:-$state} module file
   for module in "${steps[@]}"; do
     for file in ${module_state_files[$module]:-}; do
-      cp "$transaction/$file" "$state/$file"
+      cp "$transaction/$file" "$destination/$file"
     done
   done
 }

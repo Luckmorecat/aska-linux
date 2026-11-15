@@ -23,6 +23,7 @@ class DesktopSeedTests(unittest.TestCase):
         source = (PROJECT / 'scripts/session/aska-hyprland').read_text()
         source = source.replace('defaults=/etc/aska/desktop', 'defaults="$TEST_DEFAULTS"')
         source = source.replace('/etc/aska/desktop-shell', str(self.root / 'desktop-shell'))
+        source = source.replace('/etc/aska/session-before-start', str(self.root / 'session-before-start'))
         self.script = self.root / 'session'
         self.script.write_text(source)
         defaults = self.root / 'defaults'
@@ -83,6 +84,16 @@ class DesktopSeedTests(unittest.TestCase):
         self.assertEqual(destination.read_text(), 'personal\n')
         self.assertFalse((self.root / 'not-created').exists())
 
+    def test_present_unexecutable_session_hook_prevents_compositor_start(self):
+        hook = self.root / 'session-before-start'
+        hook.write_text('#!/bin/sh\nexit 0\n')
+        hook.chmod(0o600)
+        result = subprocess.run(['bash', str(self.script)], env=self.env,
+                                text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.config / 'hypr/hyprland.lua').is_file())
+        self.assertNotIn('session-started', result.stdout)
+
 class LoginPolicyTests(unittest.TestCase):
     def generated(self, function, user='alex'):
         result = subprocess.run(
@@ -105,6 +116,89 @@ class LoginPolicyTests(unittest.TestCase):
                 self.assertIn('unix-user:' + user, rules)
                 self.assertNotIn('polkit.Result.YES', rules)
                 self.assertNotIn('unix-group:wheel', rules)
+
+
+
+class DesktopSourceTests(unittest.TestCase):
+    def test_incomplete_or_failed_source_inputs_stop_before_mutation(self):
+        cases = [
+            ('waybar', 'config/desktop', 'missing', 'desktop'),
+            ('waybar', 'config/desktop/mimeapps.list', 'missing', 'desktop'),
+            ('waybar', 'config/desktop/hypr/hyprland.lua', 'unreadable', 'desktop'),
+            ('waybar', 'config/waybar-desktop', 'missing', 'waybar'),
+            ('waybar', 'config/waybar-desktop/waybar/style.css', 'missing', 'waybar'),
+            ('waybar', 'config/waybar-desktop/hypr', 'symlink-directory', 'waybar'),
+            ('lucid', 'config/lucid-desktop/lucid/aska-prefs.json', 'unreadable', 'lucid'),
+            ('waybar', 'scripts/session/aska-hyprland', 'missing', 'desktop'),
+            ('lucid', 'scripts/session/aska-lucid', 'missing', 'lucid'),
+            ('lucid', 'scripts/session/aska-lucid-before-start', 'missing', 'lucid'),
+            ('lucid', 'config/systemd/greetd-lucid.conf', 'missing', 'lucid'),
+            ('waybar', '', 'enumeration', 'desktop'),
+            ('lucid', '', 'enumeration', 'lucid'),
+        ]
+        for desktop, asset, fault, owner in cases:
+            with self.subTest(asset=asset, fault=fault, owner=owner), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for directory in ['scripts', 'config', 'presets', 'packages']:
+                    shutil.copytree(PROJECT / directory, root / directory)
+                shutil.copy(PROJECT / 'setup.sh', root / 'setup.sh')
+                system = root / 'system'
+                for name in ['desktop', 'lucid']:
+                    module = root / f'scripts/modules/{name}.sh'
+                    module.write_text(module.read_text()
+                                      .replace('/etc/', str(system / 'etc') + '/')
+                                      .replace('/usr/local/', str(system / 'usr/local') + '/'))
+                runner = root / 'scripts/lib/runner.sh'
+                runner.write_text(runner.read_text()
+                                  .replace('state=/var/lib/aska', 'state=$project_dir/state')
+                                  .replace('/usr/share/omarchy', str(root / 'no-omarchy'))
+                                  .replace('((EUID == 0))', 'true'))
+                with (root / 'scripts/lib/bootstrap.sh').open('a') as bootstrap:
+                    bootstrap.write('\ncheck_platform() { :; }\n')
+                commands = root / 'bin'
+                commands.mkdir()
+                trace = root / 'trace'
+                for name in ['pacman', 'install', 'systemctl', 'chown', 'chmod', 'modprobe']:
+                    command = commands / name
+                    command.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$TEST_TRACE"\n')
+                    command.chmod(0o755)
+                if fault == 'enumeration':
+                    command = commands / 'find'
+                    # Even a producer returning partial output must fail closed.
+                    command.write_text('#!/bin/sh\n/usr/bin/find "$@"\nexit 1\n')
+                    command.chmod(0o755)
+                elif fault == 'unreadable':
+                    (root / asset).chmod(0)
+                elif fault == 'symlink-directory':
+                    original = root / 'original-sources'
+                    (root / asset).rename(original)
+                    (root / asset).symlink_to(original, target_is_directory=True)
+                elif (root / asset).is_dir():
+                    shutil.rmtree(root / asset)
+                else:
+                    (root / asset).unlink()
+                env = {**os.environ, 'TEST_TRACE': str(trace),
+                       'PATH': str(commands) + ':' + os.environ['PATH']}
+                cli = subprocess.run(['bash', str(root / 'setup.sh'), '--apply', '--desktop', desktop],
+                                     env=env, text=True, capture_output=True)
+                self.assertNotEqual(cli.returncode, 0)
+                self.assertIn('desktop source', cli.stderr)
+                self.assertFalse(trace.exists(), trace.read_text() if trace.exists() else '')
+                # Direct lifecycle consumers must also reject accidental empty
+                # sets instead of recording a selection or starting login.
+                for phase in ['backup', 'configure', 'verify']:
+                    result = subprocess.run(['bash', '-c', r"""
+set -euo pipefail
+project_dir=$1
+source "$project_dir/scripts/modules/desktop.sh"
+source "$project_dir/scripts/modules/waybar.sh"
+source "$project_dir/scripts/modules/lucid.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+"module_${2}_${3}"
+""", 'test', str(root), owner, phase], env=env, text=True, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('desktop source', result.stderr)
+                    self.assertFalse(trace.exists(), trace.read_text() if trace.exists() else '')
 
 
 if __name__ == '__main__':

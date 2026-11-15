@@ -119,23 +119,47 @@ apply_exit() {
 }
 
 confirm_transaction() {
-  [[ -f $state/pending ]] || die 'No pending bootstrap to confirm'
-  transaction=$(cat "$state/pending")
+  local receipt=$state/confirming file
+  if [[ -f $receipt ]]; then
+    [[ ! -e $state/pending ]] || die 'Conflicting confirmation and pending records; review the saved transaction'
+    transaction=$(cat "$receipt")
+  else
+    [[ -f $state/pending ]] || die 'No pending bootstrap to confirm'
+    transaction=$(cat "$state/pending")
+  fi
   [[ $transaction == "$state"/backups/apply.* && -d $transaction ]] || die 'Invalid pending transaction'
   [[ $(cat "$transaction/admin") == "$admin_user" ]] || die 'Admin does not match pending setup'
   [[ $(cat "$transaction/ssh-source") == "$ssh_source" ]] || die 'SSH source does not match pending setup'
   [[ $(printf '%s\n' "${selected_presets[@]}" | sort) == "$(sort "$transaction/presets")" ]] || die 'Presets do not match pending setup'
-  systemctl is-active --quiet aska-bootstrap-rollback.timer || die 'Rollback timer expired; rerun apply'
+  if [[ ! -f $receipt ]]; then
+    systemctl is-active --quiet aska-bootstrap-rollback.timer || die 'Rollback timer expired; rerun apply'
+  fi
   verify_setup
-  # The root-only state lock serializes confirmation with the timer's rollback.
-  passwd -l root
-  cp "$transaction/admin" "$state/admin"
-  modules_confirm_state
-  cp "$transaction/presets" "$state/presets"
+  if [[ ! -f $receipt ]]; then
+    # Prepare every metadata write while rollback remains authorized and root's
+    # password is unchanged. Old backups already contain these feature inputs.
+    mkdir -p "$transaction/confirmation"
+    cp "$transaction/admin" "$transaction/confirmation/admin"
+    modules_confirm_state "$transaction/confirmation"
+    cp "$transaction/presets" "$transaction/confirmation/presets"
+    # Same-directory rename is the commit boundary. The state lock serializes
+    # it with even historical rollback scripts, which require matching pending.
+    # Never recreate pending after this point: root may already have been locked
+    # by an interrupted attempt. The receipt permits safe completion on retry.
+    mv -T -- "$state/pending" "$receipt"
+  fi
+  for file in "$transaction/confirmation/"*; do
+    cp "$file" "$state/${file##*/}"
+  done
   # Retire metadata from the removed fixed-role preset only after new access
   # is confirmed. Rollback before confirmation retains the previous metadata.
   rm -f "$state/accounts"
-  rm "$state/pending"
-  systemctl stop aska-bootstrap-rollback.timer
+  # A retry may run after reboot or transient-unit collection. Only an active
+  # watchdog needs stopping; its genuine stop failure still leaves the receipt.
+  if systemctl is-active --quiet aska-bootstrap-rollback.timer; then
+    systemctl stop aska-bootstrap-rollback.timer
+  fi
+  passwd -l root
+  rm "$receipt"
   printf 'Access confirmed; rollback cancelled and root password locked.\n'
 }

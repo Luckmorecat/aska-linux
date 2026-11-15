@@ -5,7 +5,9 @@ set -euo pipefail
 umask 077
 defaults=/etc/aska/desktop
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-while IFS= read -r -d '' source; do
+sources=$(find "$defaults" -type f -print)
+[[ -n $sources ]] || { printf 'Desktop starter files are missing.\n' >&2; exit 1; }
+while IFS= read -r source; do
   relative=${source#"$defaults/"}
   target=$config/$relative
   if [[ $relative == hypr/hyprland.lua && ( -e $config/hypr/hyprland.conf || -L $config/hypr/hyprland.conf ) ]]; then
@@ -14,8 +16,14 @@ while IFS= read -r -d '' source; do
   [[ ! -e $target && ! -L $target ]] || continue
   mkdir -p -- "$(dirname -- "$target")"
   cp --no-clobber -- "$source" "$target"
-done < <(find "$defaults" -type f -print0)
-if [[ -f /etc/aska/desktop-shell && $(cat /etc/aska/desktop-shell) == lucid ]]; then
-  /usr/local/bin/aska-lucid --seed
+  # Record provenance only when this login seeded the main compositor config.
+  # Publishing it here also preserves recognition if a later seed needs retry.
+  profile=$config/hypr/.aska-profile
+  if [[ $relative == hypr/hyprland.lua && ! -L $config && ! -L $config/hypr && ! -L $target && ! -e $profile && ! -L $profile && -f /etc/aska/desktop-shell ]]; then
+    cp --no-clobber -- /etc/aska/desktop-shell "$profile"
+  fi
+done <<< "$sources"
+if [[ -e /etc/aska/session-before-start || -L /etc/aska/session-before-start ]]; then
+  /etc/aska/session-before-start
 fi
 exec start-hyprland

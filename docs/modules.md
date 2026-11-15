@@ -6,7 +6,8 @@ maps each module ID to a file under `scripts/modules/` and explicitly lists its
 implemented phases. Parsing a preset validates IDs without loading module code.
 After all presets resolve, the runner loads the selected files and verifies
 their declared hooks. Dependency order and deduplication come from the preset
-resolver; filenames do not determine execution order.
+resolver; the module registry rejects missing or late implementation prerequisites
+without reordering them. Filenames do not determine execution order.
 
 ## Entry point and phase order
 
@@ -80,7 +81,12 @@ the standalone saved rollback script.
 The data-only `module_exclusive` registry declares capabilities with one allowed
 provider. `modules_validate_selection` checks the complete resolved selection
 before loading feature code or checking the platform. The `waybar` and `lucid`
-modules both provide `desktop-shell`, so they cannot compose. The separate
+modules both provide `desktop-shell`, so they cannot compose. `module_requires`
+declares shared implementation and context dependencies: SSH and desktop need
+admin first, and the shipped Waybar/Lucid shells need desktop first (Lucid also
+uses admin context). A prerequisite must be selected earlier in resolved order.
+Independent future `desktop-shell` providers need not use the Hyprland core.
+The separate
 `module_package_conflicts` registry lists packages rejected during read-only
 preflight and verification; shared backend dependencies are excluded. Package
 checks repeat after installation and under the state lock. The Lucid package
@@ -93,6 +99,15 @@ marker and startup. All files/services are backed up before either configures
 the system; the shell starts greetd only after its overlay is ready. Lucid's
 special package build runs in `install`, before the access watchdog. Its private
 runtime is seeded as the logging-in user, preserving existing personal files.
+The common launcher copies missing starter files, runs an optional managed
+`/etc/aska/session-before-start` executable, then executes `start-hyprland`.
+An installed hook must succeed before the compositor starts. Lucid owns its
+hook, launcher, Bluetooth module-load file and greetd dependency, including
+their source validation, managed-path checks, backup and verification.
+Each desktop owner declares its complete required source inputs and checks
+enumeration before package mutation. Backup, configuration and verification
+repeat those checks; missing or incomplete starter trees never count as an
+empty successful resource set.
 
 Admin owns the primary user's identity, password and sudo policy. All existing
 presets require `base`, so admin discovery/configuration precedes dependent
@@ -137,7 +152,14 @@ Existing saved rollback scripts remain directly executable; the runner does not
 rewrite them. Feature confirmation metadata is declared in `module_state_files`
 in the registry. Firewall retains `ssh-source`; the runner copies it from the
 matching transaction only after verification and access confirmation. This also
-works for pending transactions created before modules existed.
+works for pending transactions created before modules existed. Confirmation
+prepares all retained metadata before atomically renaming `pending` to a
+`confirming` receipt under the state lock. That rename fences historical
+rollback scripts before root can be locked. Afterward, errors retain the receipt
+and verified sudo configuration; a matching confirmation retry verifies again
+and finishes publication, timer cancellation and root locking. An absent or
+inactive timer is acceptable on that retry. New apply operations remain blocked
+until the receipt is cleared; pending rollback is never recreated.
 
 
 ## Adding a capability
@@ -172,6 +194,10 @@ A small example that manages `/etc/aska-example.conf` needs no runner edits:
    # In module_phases:
    [example]='plan backup configure verify'
    ```
+
+   If its implementation uses another module's helpers or produced context,
+   declare that prerequisite in `module_requires` and select it earlier through
+   the preset's dependencies.
 
 3. Add `presets/example.preset`:
 

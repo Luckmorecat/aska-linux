@@ -293,12 +293,39 @@ module_sample_tool_verify() { record verify-sample; }
         self.assertIn('example-package', result.stdout)
         self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
 
+    def test_missing_or_late_prerequisites_fail_before_feature_load_and_packages(self):
+        for module in ['admin', 'desktop', 'waybar', 'lucid', 'ssh']:
+            (self.root / f'scripts/modules/{module}.sh').write_text('echo feature-loaded; exit 99\n')
+        cases = [
+            ('step admin\nstep waybar\n', 'waybar requires module desktop'),
+            ('step admin\nstep lucid\nstep desktop\n', 'desktop must precede module lucid'),
+            ('step ssh\n', 'ssh requires module admin'),
+            ('step desktop\nstep admin\nstep waybar\n', 'admin must precede module desktop'),
+        ]
+        for selection, error in cases:
+            with self.subTest(selection=selection):
+                (self.root / 'presets/sample-tool.preset').write_text(selection)
+                result = self.run_cli('--apply', '--preset', 'sample-tool')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertNotIn('feature-loaded', result.stdout)
+                self.assertEqual(self.trace(), [])
+                self.assertFalse((self.root / 'state').exists())
+
     def test_install_failure_stops_before_backup_watchdog_and_configuration(self):
         result = self.run_cli('--apply', '--preset', 'sample-tool', failure='install')
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.trace(), ['official-packages', 'install-sample'])
         self.assertFalse((self.root / 'state/pending').exists())
         self.assertEqual(list((self.root / 'state/backups').iterdir()), [])
+
+    def test_unfinished_confirmation_blocks_new_apply_before_packages(self):
+        (self.root / 'state').mkdir()
+        (self.root / 'state/confirming').write_text('retained confirmation\n')
+        result = self.run_cli('--apply', '--preset', 'sample-tool')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Confirmation is unfinished', result.stderr)
+        self.assertEqual(self.trace(), [])
 
     def test_configure_failure_requests_recovery_and_stops_verification(self):
         result = self.run_cli('--apply', '--preset', 'sample-tool', failure='configure')

@@ -49,7 +49,7 @@ pins = {'pinnedApps': [
 PY
   mv -T -- "$stage" "$shell_dir"
   trap - EXIT
-elif [[ -L $shell_dir || ! -f $shell_dir/ASKA_COMMIT ]] || ! cmp -s "$source_dir/ASKA_COMMIT" "$shell_dir/ASKA_COMMIT"; then
+elif [[ -L $shell_dir || ! -f $shell_dir/ASKA_COMMIT || -L $shell_dir/ASKA_COMMIT ]] || ! cmp -s "$source_dir/ASKA_COMMIT" "$shell_dir/ASKA_COMMIT"; then
   printf 'Existing Quickshell profile needs manual review; refusing to replace it.\n' >&2
   exit 1
 fi
