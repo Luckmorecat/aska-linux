@@ -104,9 +104,12 @@ standard `linux` package rather than installing another kernel as a dependency.
 See [hardware selection](hardware.md) for compatibility, reboot, and validation.
 See [the Waybar desktop guide](desktop-hyprland.md) or
 [the minimal Hyprland guide](desktop-minimal.md) or [the Niri guide](desktop-niri.md)
-for the chosen setup. Current Niri evidence covers local selection, configuration,
-seeding and recovery checks; console login, screen sharing and physical GPU
-validation remain pending. Existing VM checkpoints describe their recorded versions.
+for the chosen setup. [Fresh Niri and Noctalia VM validation](../vm/docs/niri-validation.md)
+covers native configuration checks, password login and locking, virtual audio,
+consumed screen-sharing frames and cold boot for both profiles, alongside local
+selection, seeding and recovery checks. Physical GPU and output behavior,
+multiple monitors, full idle deadlines and suspend/resume remain unvalidated.
+Historical VM checkpoints describe their recorded commits and package versions.
 Development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply

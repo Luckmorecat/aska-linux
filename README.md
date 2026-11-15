@@ -9,9 +9,12 @@ of Arch: explicit package lists, system configuration, per-user dotfiles, and
 small, repeatable setup steps. The VM playground is the development and testing
 environment. Current integration evidence comes from that playground; physical
 hardware validation is still pending.
-Those VM checkpoints describe their recorded commits. The shared desktop
-refactor and new Niri profiles currently have local configuration and lifecycle
-evidence; fresh Niri console and screen-sharing validation remain pending.
+Historical VM checkpoints describe their recorded commits and package versions.
+[Fresh Niri and Noctalia VM validation](vm/docs/niri-validation.md) demonstrates
+native configuration checks, password login and locking, virtual audio,
+consumed screen-sharing frames and cold boot for both profiles. Physical GPU
+and output behavior, multiple monitors, full idle deadlines and suspend/resume
+remain unvalidated.
 
 ## Principles
 
@@ -161,6 +164,7 @@ are proposals to evaluate when their milestones arrive.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `vm/docs/lucid-desktop-validation.md` — fresh Arch validation of the default Waybar and explicit Lucid desktops.
 - `vm/docs/minimal-hyprland-validation.md` — fresh Arch validation of minimal Hyprland, portals, locking, recovery, and cold boot.
+- `vm/docs/niri-validation.md` — two fresh Arch Niri/Noctalia guests, password login/locking, measured audio, consumed sharing frames, and cold boot.
 - `docs/maintenance-recovery.md` — updates, text-console repair, and backup restoration.
 - `vm/docs/basic-validation.md` — full fresh-VM installation and recovery evidence.
 - `vm/docs/modular-setup-validation.md` — fresh-Arch validation of the modular runner and recovery lifecycle.

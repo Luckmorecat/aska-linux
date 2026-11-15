@@ -130,11 +130,12 @@ system files, the previous boot target and login service states. It retains
 installed packages and personal files, including Noctalia GUI state. See
 [maintenance and recovery](maintenance-recovery.md).
 
-Local evidence covers profile resolution/exclusion, source checks, password-login
+Local tests cover profile resolution/exclusion, source checks, password-login
 configuration, safe user seeding, hook failures, managed-file verification and
-saved rollback in temporary fixtures. Niri and Noctalia binaries were unavailable
-for native validation. On a disposable target, run `niri validate` and
-`noctalia config validate`, then test real password login/unlock, authentication,
-audio, screen sharing and cold boot. Monitor/GPU behavior and suspend/resume
-require VM or physical-hardware validation. Existing Hyprland VM records are
-historical evidence for their recorded commits, not new Niri validation.
+saved rollback in temporary fixtures. [Fresh VM validation](../vm/docs/niri-validation.md)
+also established native Niri/Noctalia configuration validation, password login
+and unlock, graphical authentication, virtual audio with sink-monitor capture,
+actual screen-sharing frame consumption and cold boot for both profiles.
+Physical GPU/output behavior, multiple monitors, full idle deadlines and
+suspend/resume remain unvalidated. Historical Hyprland VM records
+apply to their recorded commits.
