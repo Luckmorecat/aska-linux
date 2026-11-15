@@ -2,4 +2,6 @@
 # nvidia-utils supplies matching userspace/firmware and distribution defaults.
 nvidia-open
 nvidia-utils
+# Matching 32-bit OpenGL and Vulkan userspace; requires multilib.
+lib32-nvidia-utils
 pciutils

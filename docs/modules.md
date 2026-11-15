@@ -137,6 +137,14 @@ tree or session. Personal MIME files remain untouched. Guest integration and
 each GPU choice own their machine checks and descriptions; the runner verifies
 selected official packages.
 
+The package-only `game` preset selects Steam and game tools independently of
+the desktop and GPU. It shares the internal `multilib` module with both GPU
+presets, which own their matching 64/32-bit libraries. That module checks the
+effective pacman repository list in unprivileged/privileged preflight and
+verification. It owns no configuration, backup or installation phase; repository
+preparation remains an explicit prerequisite before the official package
+transaction. Selecting multiple consumers deduplicates the check's module step.
+
 ## Saved recovery
 
 A module's backup hook calls `save_file` and `save_service` for managed resources.

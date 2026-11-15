@@ -51,8 +51,9 @@ disabled by omitting the preset.
 | `niri` (`--desktop niri`) | `base` | Minimal Niri, Kitty, password login, audio, GNOME/GTK portals, Xwayland satellite, Swaylock/Swayidle and Mate Polkit; no browser, bar, launcher or notification shell |
 | `niri-noctalia` (`--desktop niri-noctalia`) | `base` | Niri with native Noctalia owning bar, launcher, notifications, lock/idle and authentication; no browser |
 | `chrome` | `base` | Independently verified Google Chrome installation and system browser fallback defaults, preserving personal MIME choices; selects no desktop |
-| `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
-| `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
+| `game` | `base` | Steam, Gamescope, MangoHud/GOverlay, GameMode, Vulkan diagnostics, audio/media libraries and fonts; requires enabled multilib |
+| `hardware-amd` | `base` | AMD GPU firmware, 64/32-bit Mesa OpenGL and RADV Vulkan, and PCI diagnostics; requires enabled multilib; uses the kernel's `amdgpu` driver |
+| `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching 64/32-bit userspace for Turing and newer GPUs; requires enabled multilib and the installed Arch `linux` kernel; PCI diagnostics |
 
 Use `./setup.sh --list-presets` to list them. Select more than one by repeating
 `--preset`. Dependencies and overlapping packages/steps are applied once.
@@ -102,6 +103,11 @@ presets add the selected GPU stack; the runner does not choose a new kernel,
 filesystems, or a network manager. NVIDIA selection refuses systems without the
 standard `linux` package rather than installing another kernel as a dependency.
 See [hardware selection](hardware.md) for compatibility, reboot, and validation.
+For `game` or either GPU preset, [enable multilib first](gaming.md#enable-multilib-first).
+The shared check refuses disabled/unreadable repository configuration before
+account or package changes. Add `--preset game` alongside any desktop and the
+intended GPU preset; it does not select either automatically. See the
+[gaming guide](gaming.md) for the package bundle and per-game tool usage.
 See [the Waybar desktop guide](desktop-hyprland.md) or
 [the minimal Hyprland guide](desktop-minimal.md) or [the Niri guide](desktop-niri.md)
 for the chosen setup. [Fresh Niri and Noctalia VM validation](../vm/docs/niri-validation.md)
@@ -110,7 +116,7 @@ consumed screen-sharing frames and cold boot for both profiles, alongside local
 selection, seeding and recovery checks. Physical GPU and output behavior,
 multiple monitors, full idle deadlines and suspend/resume remain unvalidated.
 Historical VM checkpoints describe their recorded commits and package versions.
-Development, gaming, and secret-store presets are not implemented yet.
+Development and secret-store presets are not implemented yet.
 
 ## Preview, then apply
 

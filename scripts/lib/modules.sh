@@ -15,6 +15,7 @@ declare -A module_files=(
   [niri-core]=niri-core.sh
   [niri]=niri.sh
   [noctalia]=noctalia.sh
+  [multilib]=multilib.sh
   [hardware-amd]=hardware-amd.sh
   [hardware-nvidia]=hardware-nvidia.sh
 )
@@ -32,6 +33,7 @@ declare -A module_phases=(
   [niri-core]='plan preflight backup configure verify'
   [niri]='plan preflight backup configure verify'
   [noctalia]='plan preflight backup configure verify'
+  [multilib]='plan preflight verify'
   [hardware-amd]='plan'
   [hardware-nvidia]='plan preflight'
 )

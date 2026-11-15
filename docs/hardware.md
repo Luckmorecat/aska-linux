@@ -9,13 +9,18 @@ Install and boot Arch with working storage and networking before using
 
 | Preset | Packages | Supported starting point |
 | --- | --- | --- |
-| `hardware-amd` | `linux-firmware-amdgpu`, `mesa`, `vulkan-radeon`, `pciutils` | Modern AMD GPUs supported by the installed kernel's `amdgpu` driver, including the RX 9060 XT |
-| `hardware-nvidia` | `nvidia-open`, `nvidia-utils`, `pciutils` | NVIDIA Turing and newer GPUs supported by the current driver, with Arch's standard `linux` kernel installed and selected for boot |
+| `hardware-amd` | `linux-firmware-amdgpu`, `mesa`, `vulkan-radeon`, `lib32-mesa`, `lib32-vulkan-radeon`, `pciutils` | Modern AMD GPUs supported by the installed kernel's `amdgpu` driver, including the RX 9060 XT |
+| `hardware-nvidia` | `nvidia-open`, `nvidia-utils`, `lib32-nvidia-utils`, `pciutils` | NVIDIA Turing and newer GPUs supported by the current driver, with Arch's standard `linux` kernel installed and selected for boot |
 
 Both depend on `base`. Neither installs Hyprland automatically. Shared packages
 such as Mesa are deduplicated when combined with `desktop-hyprland`. Both GPU
 presets can be selected for a machine with AMD and NVIDIA graphics, but display
 routing and render offload still need machine-specific configuration and testing.
+
+Both require `[multilib]` to be enabled before preview/apply because their GPU
+stacks include 32-bit libraries, even without the `game` preset. Follow
+[multilib preparation](gaming.md#enable-multilib-first); the runner checks the
+repository without changing pacman configuration.
 
 Choose by **GPU**, independently of CPU vendor. These presets do not select CPU
 microcode, Wi-Fi firmware, or other device firmware. Install the appropriate
@@ -24,11 +29,11 @@ is the broader firmware selection. CPU microcode is a separate installation
 choice (`amd-ucode` or `intel-ucode`).
 
 AMD's kernel driver is already part of Linux. The preset supplies Radeon
-firmware, Mesa OpenGL, and RADV Vulkan. It does not select the legacy `radeon`
-stack or configure older GPUs that need special kernel parameters.
+firmware, 64/32-bit Mesa OpenGL, and RADV Vulkan. It does not select the legacy
+`radeon` stack or configure older GPUs that need special kernel parameters.
 
-The NVIDIA preset uses the open kernel modules with NVIDIA's matching userspace
-and GSP firmware. GTX 16-series and RTX 20-series onward are examples of Turing
+The NVIDIA preset uses the open kernel modules with NVIDIA's matching 64/32-bit
+userspace and GSP firmware. GTX 16-series and RTX 20-series onward are examples of Turing
 or newer hardware. Older Maxwell/Pascal/Volta GPUs are outside this preset.
 Check the current upstream supported-device list before selecting it; Aska does
 not infer GPU generation from PCI IDs or claim compatibility from package
@@ -93,8 +98,10 @@ diagnostic tools with `sudo pacman -Syu mesa-utils vulkan-tools`, then run
 intended GPU is available rather than only a software renderer. Hybrid machines
 need checks for each intended rendering/display path.
 
-Hardware presets omit 32-bit gaming libraries and do not enable multilib.
-Steam/Wine support belongs in a separate gaming selection.
+Hardware presets include the GPU's 32-bit libraries. Add the independent
+[`game` preset](gaming.md) for Steam, Gamescope and game tools. NVIDIA's
+`lib32-nvidia-utils` must match `nvidia-utils`; keep both updated together with
+the normal full-system upgrade.
 
 Repository tests cover preset composition and the NVIDIA kernel prerequisite.
 Physical AMD/NVIDIA rendering and power-management acceptance remain pending;

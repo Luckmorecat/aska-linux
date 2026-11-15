@@ -59,6 +59,12 @@ login and sudo (also a new SSH login when selected), then repeat the same
 preset/user/source arguments with `--confirm` before the 10-minute rollback
 expires. Confirm before rebooting, then use `--verify`.
 
+Add `--preset game` for Steam, Gamescope, MangoHud/GOverlay, GameMode and game
+compatibility libraries. The existing AMD/NVIDIA presets include their matching
+32-bit graphics libraries. Enable Arch's multilib repository before selecting
+`game` or either GPU preset; see [gaming setup](docs/gaming.md) for preparation,
+composition examples and validation limits.
+
 The runner configures administration and selected services on an existing
 system. Disk preparation and boot installation remain separate. Only one primary
 user is managed; multi-account provisioning has been removed. Desktop profiles
@@ -161,6 +167,7 @@ are proposals to evaluate when their milestones arrive.
 - `docs/desktop-minimal.md` — minimal Hyprland selection, included essentials, and controls.
 - `docs/desktop-niri.md` — minimal Niri and native Noctalia selections, controls and validation limits.
 - `docs/hardware.md` — AMD/NVIDIA presets, compatibility, and physical GPU validation.
+- `docs/gaming.md` — Steam and game tools, multilib preparation, and per-game usage.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `vm/docs/lucid-desktop-validation.md` — fresh Arch validation of the default Waybar and explicit Lucid desktops.
 - `vm/docs/minimal-hyprland-validation.md` — fresh Arch validation of minimal Hyprland, portals, locking, recovery, and cold boot.

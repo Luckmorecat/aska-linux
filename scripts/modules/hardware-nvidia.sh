@@ -2,6 +2,7 @@
 
 module_hardware_nvidia_plan() {
   printf '  - Install NVIDIA open modules for the installed Arch linux kernel (Turing+ GPUs).\n'
+  printf '  - Install matching 64/32-bit NVIDIA OpenGL and Vulkan userspace.\n'
   printf '  - Use Arch package defaults/hooks for NVIDIA; confirm console access before rebooting.\n'
   if ! has_step hardware-amd; then
     printf '  - Reboot after confirmation, then validate GPU rendering; package checks do not test hardware.\n'

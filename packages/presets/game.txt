@@ -1,0 +1,14 @@
+# Gaming applications and optional per-game tools from official Arch repositories.
+steam
+gamescope
+mangohud
+lib32-mangohud
+goverlay
+gamemode
+lib32-gamemode
+vulkan-tools
+# Audio, media and font compatibility; other runtime libraries follow dependencies.
+pipewire-alsa
+openal
+gst-plugins-base-libs
+ttf-liberation

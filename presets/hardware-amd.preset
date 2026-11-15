@@ -1,4 +1,5 @@
-# Description: Base plus AMD GPU firmware, Mesa and Vulkan
+# Description: Base plus AMD GPU firmware, 64/32-bit Mesa and Vulkan
 requires base
 packages presets/hardware-amd.txt
+step multilib
 step hardware-amd

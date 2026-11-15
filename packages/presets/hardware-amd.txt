@@ -2,4 +2,7 @@
 linux-firmware-amdgpu
 mesa
 vulkan-radeon
+# Matching 32-bit OpenGL and Vulkan drivers; requires the multilib repository.
+lib32-mesa
+lib32-vulkan-radeon
 pciutils
