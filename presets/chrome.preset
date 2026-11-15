@@ -1,0 +1,3 @@
+# Description: Google Chrome with verified unprivileged packaging and system browser defaults
+requires base
+step chrome

@@ -1,0 +1,10 @@
+[Unit]
+Description=Aska graphical password authentication agent
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=/usr/lib/mate-polkit/polkit-mate-authentication-agent-1
+Restart=on-failure
+Slice=session.slice

@@ -1,0 +1,17 @@
+# Shared desktop tools; compositor and portal backend belong to their owner.
+greetd
+greetd-tuigreet
+kitty
+pipewire
+pipewire-audio
+pipewire-pulse
+pipewire-jack
+wireplumber
+rtkit
+wl-clipboard
+grim
+polkit
+ttf-dejavu
+noto-fonts
+mesa
+xdg-utils

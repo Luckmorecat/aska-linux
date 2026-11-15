@@ -34,8 +34,9 @@ preset/account validation and executes the previously saved recovery artifact.
 ## Hook contract
 
 Name hooks `module_<id>_<phase>`, replacing hyphens in IDs with underscores.
-Keep module files limited to function definitions: loading a module must have
-no system effects. Namespace private helpers with the same prefix and declare
+Keep module files limited to function definitions and loading pure support
+libraries that only define functions. Loading a module or its libraries must
+have no system effects. Namespace private helpers with the same prefix and declare
 temporary variables `local`. List only implemented phases in the registry;
 an undeclared phase is deliberately absent, while a declared missing function
 is an error.
@@ -80,13 +81,14 @@ the standalone saved rollback script.
 
 The data-only `module_exclusive` registry declares capabilities with one allowed
 provider. `modules_validate_selection` checks the complete resolved selection
-before loading feature code or checking the platform. The `hyprland`, `waybar`
-and `lucid` modules provide `desktop-shell`, so they cannot compose.
+before loading feature code or checking the platform. `hyprland-core` and
+`niri-core` provide `desktop-compositor`; `hyprland`, `waybar`, `lucid`, `niri`
+and `noctalia` provide `desktop-shell`. Exactly one provider of each capability
+is required for a desktop selection.
 `module_requires` declares shared implementation and context dependencies: SSH
-and desktop need admin first, and the shipped Hyprland/Waybar/Lucid variants need
-desktop first (Lucid also uses admin context). A prerequisite must be selected
-earlier in resolved order.
-Independent future `desktop-shell` providers need not use the Hyprland core.
+and desktop need admin first. Each compositor needs desktop; its profiles also
+need that compositor first (Lucid uses admin context). A prerequisite must be
+selected earlier in resolved order. Niri providers never load Hyprland code.
 The separate
 `module_package_conflicts` registry lists packages rejected during read-only
 preflight and verification; shared backend dependencies are excluded. Package
@@ -94,14 +96,19 @@ checks repeat after installation and under the state lock. The Lucid package
 also declares its competing tools in pacman `conflicts`. Aska does not uninstall
 packages to resolve a conflict.
 
-`desktop` owns shared login, browser, audio/portal starter files and graphical
-administrator identity. The selected shell owns its overlay, desktop selection
+`desktop-core` composes base, the compositor-neutral `desktop` module and
+`packages/presets/desktop-common.txt` (password login, terminal, audio, fonts and
+shared tools). `desktop` owns greetd, graphical administrator identity, boot/login
+recovery and `/usr/local/lib/aska/session.sh`. Compositor modules own their
+launcher, configuration, version requirements and portal backend packages/config.
+The selected shell owns its overlay, desktop selection
 marker and startup. All files/services are backed up before either configures
 the system; the shell starts greetd only after its overlay is ready. Lucid's
 special package build runs in `install`, before the access watchdog. Its private
 runtime is seeded as the logging-in user, preserving existing personal files.
-The common launcher copies missing starter files, runs an optional managed
-`/etc/aska/session-before-start` executable, then executes `start-hyprland`.
+Each compositor launcher uses the shared seeding library to copy missing starter
+files and run an optional managed `/etc/aska/session-before-start` executable.
+It then executes `start-hyprland` or `niri-session` for the selected compositor.
 An installed hook must succeed before the compositor starts. Lucid owns its
 hook, launcher, Bluetooth module-load file and greetd dependency, including
 their source validation, managed-path checks, backup and verification.
@@ -123,9 +130,12 @@ Before enabling SSH, its configure hook explicitly calls `module_admin_verify`
 and its own access verifier. This preserves the requirement that local password
 and sudo access work before SSH policy is activated. Desktop owns login/display
 configuration. The `chrome` module owns browser installation and starter MIME
-defaults; only Waybar and Lucid select it. Guest integration and each GPU choice
-own their machine checks and descriptions; the runner verifies selected official
-packages.
+defaults in `/etc/xdg/mimeapps.list`. Its preset requires only base; Waybar and
+Lucid retain their direct inclusion, and all other profiles can add it explicitly.
+It loads `scripts/lib/config-files.sh` independently and needs no desktop source
+tree or session. Personal MIME files remain untouched. Guest integration and
+each GPU choice own their machine checks and descriptions; the runner verifies
+selected official packages.
 
 ## Saved recovery
 
@@ -218,9 +228,39 @@ The first `# Description: ...` comment supplies each preset's description in
 `--help` and `--list-presets`. Listing reads these comments as literal text and
 never loads feature code. Presets without a description still list by name.
 Package manifests may be shared by presets; module IDs need not match preset
-names (`desktop-hyprland` composes `desktop`, `chrome` and `waybar` for the
+names (`desktop-hyprland` composes `desktop`, `hyprland-core`, `chrome` and `waybar` for the
 `hyprland-waybar` desktop). A new registered module is inactive until a selected
 preset includes its `step`.
+
+## Implementing a compositor or profile
+
+A compositor declares `desktop-compositor` and depends on `desktop`. Its
+`module_<id>_launcher` returns a safe absolute `/usr/local/bin/` launcher;
+greetd resolves the selected provider without hard-coded compositor names.
+Its `sources` hook checks the required launcher with
+`module_config_require_source`, then enumerates its `config/<id>/` tree with
+`module_config_source_files` and every mandatory relative filename.
+The shared `module_desktop_compositor_{files,backup,configure,verify}` helpers
+map this tree into `/etc/aska/desktop`, and include the launcher in backup and
+content/mode verification. Privileged preflight checks the complete managed set
+with `module_config_check_files`. See `niri-core.sh` or `hyprland-core.sh`.
+
+A profile provides `desktop-shell`, depends on its compositor, enumerates its
+`config/<provider>-desktop/` overlay, and calls the shared
+`module_desktop_shell_{preflight,backup,configure,verify}` helpers. Configure
+writes the overlay and `/etc/aska/desktop-shell` before starting greetd. Any
+additional resources must be ready first and join every lifecycle phase.
+Existing marker IDs remain `hyprland`, `waybar`, `lucid`; new IDs are `niri`
+and `noctalia`. A different installed marker is refused without migration.
+The `desktop-shell` capability also identifies minimal profiles that have no bar
+or launcher: it denotes the complete session's service ownership.
+
+`aska-niri` seeds missing files, requires hook success, then executes
+`niri-session`. Niri's `aska-shell.kdl` overlay starts either session-bound
+minimal services or native Noctalia after the compositor is ready. The Noctalia
+profile contains no competing authentication/idle user services. Noctalia's
+TOML starter enables its authentication and idle behavior explicitly, following
+v5.5.0; it shares neither Lucid's runtime nor its onboarding hook.
 
 ## Registering a desktop
 

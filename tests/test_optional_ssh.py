@@ -128,6 +128,7 @@ printf '%s\\n' "${packages[*]}" "${steps[*]}"
         for terminal in ['direct', 'sudo']:
             with self.subTest(terminal=terminal):
                 result = self.run_shell('''
+project_dir=$1
 source "$1/scripts/modules/desktop.sh"
 mode=apply
 unset SUDO_TTY

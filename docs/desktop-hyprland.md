@@ -8,7 +8,8 @@ local password login does not enable password authentication over SSH.
 
 This is the default when no preset arguments are supplied. Use
 `--desktop hyprland` to choose [minimal Hyprland](desktop-minimal.md), or
-`--desktop lucid` for the [Lucid desktop](desktop-lucid.md);
+`--desktop lucid` for the [Lucid desktop](desktop-lucid.md), or choose either
+[Niri profile](desktop-niri.md);
 explicit `--preset base` still supports installation without a desktop.
 
 ## Install
@@ -62,10 +63,12 @@ competing display manager or a customized unmanaged greetd configuration.
 It enables greetd on tty1 and selects `graphical.target` for subsequent boots.
 Reapplication does not restart a running desktop.
 
-Chrome is the default for HTTP/HTTPS links and HTML files in new profiles,
-through the seeded `mimeapps.list`. Existing personal MIME settings are
-preserved. To switch an existing profile, run these commands as that user
-inside the desktop session:
+Chrome's independent module supplies HTTP/HTTPS and HTML fallback defaults in
+`/etc/xdg/mimeapps.list`. Personal MIME settings take precedence and are
+preserved. Different existing system defaults require review before apply.
+The `chrome` preset also works with base alone or any other desktop; Waybar
+and Lucid retain their inclusion. To switch an existing profile, run these
+commands as that user inside the desktop session:
 
 ```sh
 xdg-settings set default-web-browser google-chrome.desktop
@@ -134,8 +137,9 @@ management. Existing custom polkit rules may change effective authorization.
 ## Configuration and additional users
 
 Root-owned starter files live under `/etc/aska/desktop`; their sources are in
-`config/desktop/` (shared), `config/waybar-desktop/` (Waybar tools), and
-`config/chrome/` (browser defaults).
+`config/hyprland-core/` (compositor and portals) and
+`config/waybar-desktop/` (Waybar tools). `config/chrome/` separately owns system
+browser defaults under `/etc/xdg`, outside the session starter tree.
 `hypr/aska-shell.lua` owns shell startup and the launcher/lock shortcuts.
 On first Aska login, each regular user receives missing files
 under `${XDG_CONFIG_HOME:-$HOME/.config}`. Copying runs as that user with a private

@@ -1,0 +1,4 @@
+# Description: Shared password login, terminal, audio and desktop support
+requires base
+packages presets/desktop-common.txt
+step desktop

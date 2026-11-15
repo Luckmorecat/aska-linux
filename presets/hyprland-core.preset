@@ -1,4 +1,4 @@
-# Description: Shared Hyprland, password login, terminal, audio and portals
-requires base
+# Description: Hyprland compositor, portal and Lua starter configuration
+requires desktop-core
 packages presets/desktop-hyprland.txt
-step desktop
+step hyprland-core

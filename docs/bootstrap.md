@@ -3,7 +3,8 @@
 `setup.sh` configures a booted x86-64 Arch installation. It defaults to a
 read-only preview of the Hyprland/Waybar desktop and accepts explicit, additive
 presets. `--desktop hyprland` selects minimal Hyprland; `--desktop lucid` selects
-the Lucid alternative. It does not require the playground VM's hostname, disk
+the Lucid alternative. `--desktop niri` and `--desktop niri-noctalia` select
+complete Niri alternatives. It does not require the playground VM's hostname, disk
 layout, or installation markers.
 Physical machines are the target; the VM is a testing playground.
 
@@ -47,6 +48,9 @@ disabled by omitting the preset.
 | `desktop-hyprland` (`--desktop hyprland-waybar`, default) | `base` | Hyprland with Waybar, Mako, Fuzzel, Google Chrome (verified Google download), password login, audio, portals, locking, and graphical authentication |
 | `hyprland` (`--desktop hyprland`) | `base` | Minimal Hyprland, Kitty, password login, audio, portals, Hyprlock, Hypridle and Mate Polkit; no browser, bar, launcher or notification shell |
 | `lucid` (`--desktop lucid`) | `base` | Shared Hyprland desktop with pinned Lucid replacing Waybar, Mako, Fuzzel, Hyprlock and the Mate authentication agent |
+| `niri` (`--desktop niri`) | `base` | Minimal Niri, Kitty, password login, audio, GNOME/GTK portals, Xwayland satellite, Swaylock/Swayidle and Mate Polkit; no browser, bar, launcher or notification shell |
+| `niri-noctalia` (`--desktop niri-noctalia`) | `base` | Niri with native Noctalia owning bar, launcher, notifications, lock/idle and authentication; no browser |
+| `chrome` | `base` | Independently verified Google Chrome installation and system browser fallback defaults, preserving personal MIME choices; selects no desktop |
 | `hardware-amd` | `base` | AMD GPU firmware, Mesa OpenGL, RADV Vulkan, and PCI diagnostics; uses the kernel's `amdgpu` driver |
 | `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching userspace for Turing and newer GPUs; requires the installed Arch `linux` kernel; PCI diagnostics |
 
@@ -66,6 +70,8 @@ other presets. Conflicting dependencies still cause an error. For example:
 ./setup.sh --desktop hyprland-waybar --plan
 ./setup.sh --desktop hyprland --plan
 ./setup.sh --desktop lucid --plan
+./setup.sh --desktop niri --plan
+./setup.sh --desktop niri-noctalia --preset chrome --plan
 ./setup.sh --preset security --preset vm --desktop lucid --plan
 ./setup.sh --list-desktops
 ```
@@ -77,11 +83,18 @@ single default come from preset metadata; adding a desktop needs no runner edits
 The generic option replaces the earlier `--lucid-desktop` flag.
 
 Repeat the desktop selection for apply, confirm and verify. Canonical names and
-aliases resolve to the same presets, including for confirmation. Selecting `lucid` and
-`desktop-hyprland` together without the selector is an error. Their shared
-dependency, `hyprland-core`, is an internal composition preset; select a complete
-desktop rather than that dependency alone. See [Lucid installation and
-conflicts](desktop-lucid.md).
+aliases resolve to the same presets, including for confirmation. Selecting more
+than one complete desktop is an error, including indirect dependencies.
+`desktop-core`, `hyprland-core` and `niri-core` are internal composition presets;
+select a complete desktop rather than a core alone. Aska refuses installed
+competing packages or a different desktop marker; it does not migrate or remove
+packages. See [Lucid conflicts](desktop-lucid.md) and [Niri ownership](desktop-niri.md).
+
+Waybar and Lucid retain Chrome. Minimal Hyprland and both Niri profiles omit it;
+add `--preset chrome` explicitly to any selection, including base alone.
+Chrome owns `/etc/xdg/mimeapps.list` fallback defaults and preserves personal
+preferences. Different existing system content requires review before mutation.
+See [Chrome installation and updates](desktop-hyprland.md#install).
 
 `packages/arch-base.txt` belongs to the separate live-ISO installation phase.
 This installed-system runner uses `packages/bootstrap.txt` instead. Hardware
@@ -90,7 +103,10 @@ filesystems, or a network manager. NVIDIA selection refuses systems without the
 standard `linux` package rather than installing another kernel as a dependency.
 See [hardware selection](hardware.md) for compatibility, reboot, and validation.
 See [the Waybar desktop guide](desktop-hyprland.md) or
-[the minimal Hyprland guide](desktop-minimal.md) for the chosen setup.
+[the minimal Hyprland guide](desktop-minimal.md) or [the Niri guide](desktop-niri.md)
+for the chosen setup. Current Niri evidence covers local selection, configuration,
+seeding and recovery checks; console login, screen sharing and physical GPU
+validation remain pending. Existing VM checkpoints describe their recorded versions.
 Development, gaming, and secret-store presets are not implemented yet.
 
 ## Preview, then apply

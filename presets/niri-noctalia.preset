@@ -1,0 +1,5 @@
+# Description: Niri with the native Noctalia desktop shell
+desktop niri-noctalia
+requires niri-core
+packages presets/desktop-noctalia.txt
+step noctalia

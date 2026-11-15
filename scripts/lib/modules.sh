@@ -8,9 +8,13 @@ declare -A module_files=(
   [guest-agent]=guest-agent.sh
   [desktop]=desktop.sh
   [chrome]=chrome.sh
+  [hyprland-core]=hyprland-core.sh
   [hyprland]=hyprland.sh
   [waybar]=waybar.sh
   [lucid]=lucid.sh
+  [niri-core]=niri-core.sh
+  [niri]=niri.sh
+  [noctalia]=noctalia.sh
   [hardware-amd]=hardware-amd.sh
   [hardware-nvidia]=hardware-nvidia.sh
 )
@@ -21,9 +25,13 @@ declare -A module_phases=(
   [guest-agent]='plan preflight configure verify'
   [desktop]='plan preflight backup configure verify'
   [chrome]='plan preflight install backup configure verify'
+  [hyprland-core]='plan preflight backup configure verify'
   [hyprland]='plan preflight backup configure verify'
   [waybar]='plan preflight backup configure verify'
   [lucid]='plan preflight install backup configure verify'
+  [niri-core]='plan preflight backup configure verify'
+  [niri]='plan preflight backup configure verify'
+  [noctalia]='plan preflight backup configure verify'
   [hardware-amd]='plan'
   [hardware-nvidia]='plan preflight'
 )
@@ -31,22 +39,32 @@ declare -A module_phases=(
 declare -A module_state_files=([firewall]='ssh-source')
 declare -A module_loaded=() module_file_loaded=()
 # Exactly one provider may own an exclusive capability in a selection.
-declare -A module_exclusive=([hyprland]=desktop-shell [waybar]=desktop-shell [lucid]=desktop-shell)
+declare -A module_exclusive=(
+  [hyprland-core]=desktop-compositor [niri-core]=desktop-compositor
+  [hyprland]=desktop-shell [waybar]=desktop-shell [lucid]=desktop-shell
+  [niri]=desktop-shell [noctalia]=desktop-shell
+)
 # Implementation/context prerequisites must already precede their consumers.
 # A desktop-shell provider need not use the shipped Hyprland desktop core.
 declare -A module_requires=(
   [ssh]=admin
   [desktop]=admin
-  [chrome]=desktop
-  [hyprland]=desktop
-  [waybar]=desktop
-  [lucid]='admin desktop'
+  [hyprland-core]=desktop
+  [hyprland]='desktop hyprland-core'
+  [waybar]='desktop hyprland-core'
+  [lucid]='admin desktop hyprland-core'
+  [niri-core]=desktop
+  [niri]='desktop niri-core'
+  [noctalia]='desktop niri-core'
 )
 # Runtime backends (polkitd, hypridle, PipeWire, portals) are shared dependencies.
 declare -A module_package_conflicts=(
-  [hyprland]='aska-lucid waybar mako dunst swaync fuzzel swayidle'
-  [waybar]='aska-lucid dunst swaync swayidle'
-  [lucid]='waybar mako dunst swaync fuzzel mate-polkit hyprlock swayidle'
+  [hyprland]='aska-lucid waybar mako dunst swaync fuzzel swayidle niri noctalia'
+  [waybar]='aska-lucid dunst swaync swayidle niri noctalia'
+  [lucid]='waybar mako dunst swaync fuzzel mate-polkit hyprlock swayidle niri noctalia'
+  [niri-core]='hyprland xdg-desktop-portal-hyprland'
+  [niri]='aska-lucid waybar mako dunst swaync fuzzel hypridle hyprlock noctalia'
+  [noctalia]='aska-lucid waybar mako dunst swaync fuzzel hypridle hyprlock swayidle swaylock mate-polkit'
 )
 
 modules_validate_selection() {
@@ -65,6 +83,7 @@ modules_validate_selection() {
     done
   done
   if has_step desktop; then
+    [[ ${providers[desktop-compositor]+selected} ]] || die 'Desktop core requires a desktop compositor; select a complete desktop preset'
     [[ ${providers[desktop-shell]+selected} ]] || die 'Desktop core requires a desktop shell; select --desktop NAME or a complete desktop preset'
   fi
 }

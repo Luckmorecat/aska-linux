@@ -23,15 +23,17 @@ class DesktopSeedTests(unittest.TestCase):
         source = (PROJECT / 'scripts/session/aska-hyprland').read_text()
         source = source.replace('defaults=/etc/aska/desktop', 'defaults="$TEST_DEFAULTS"')
         source = source.replace('/etc/aska/desktop-shell', str(self.root / 'desktop-shell'))
-        source = source.replace('/etc/aska/session-before-start', str(self.root / 'session-before-start'))
+        source = source.replace('source /usr/local/lib/aska/session.sh', 'source "$TEST_SESSION_LIB"')
+        helper = self.root / 'session.sh'
+        helper.write_text((PROJECT / 'scripts/session/aska-session.sh').read_text()
+                          .replace('/etc/aska/session-before-start', str(self.root / 'session-before-start')))
         self.script = self.root / 'session'
         self.script.write_text(source)
         defaults = self.root / 'defaults'
-        shutil.copytree(PROJECT / 'config/desktop', defaults)
-        shutil.copytree(PROJECT / 'config/chrome', defaults, dirs_exist_ok=True)
+        shutil.copytree(PROJECT / 'config/hyprland-core', defaults)
         shutil.copytree(PROJECT / 'config/waybar-desktop', defaults, dirs_exist_ok=True)
         self.env = {**os.environ, 'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.config),
-                    'TEST_DEFAULTS': str(defaults),
+                    'TEST_DEFAULTS': str(defaults), 'TEST_SESSION_LIB': str(helper),
                     'PATH': str(self.bin) + ':' + os.environ['PATH']}
 
     def run_session(self):
@@ -60,7 +62,7 @@ class DesktopSeedTests(unittest.TestCase):
     def test_minimal_login_seeds_essentials_without_a_bar_or_browser_defaults(self):
         defaults = self.root / 'defaults'
         shutil.rmtree(defaults)
-        shutil.copytree(PROJECT / 'config/desktop', defaults)
+        shutil.copytree(PROJECT / 'config/hyprland-core', defaults)
         shutil.copytree(PROJECT / 'config/hyprland-desktop', defaults, dirs_exist_ok=True)
         (self.root / 'desktop-shell').write_text('hyprland\n')
         self.run_session()
@@ -71,20 +73,6 @@ class DesktopSeedTests(unittest.TestCase):
         self.assertFalse((self.config / 'waybar').exists())
         self.assertFalse((self.config / 'mimeapps.list').exists())
         self.assertFalse((self.config / 'quickshell').exists())
-
-    def test_chrome_defaults_are_seeded_without_overwriting_user_choices(self):
-        import configparser
-        self.run_session()
-        mimeapps = self.config / 'mimeapps.list'
-        config = configparser.ConfigParser()
-        config.read(mimeapps)
-        for mime in ['text/html', 'application/xhtml+xml',
-                     'x-scheme-handler/http', 'x-scheme-handler/https']:
-            self.assertEqual(config['Default Applications'][mime], 'google-chrome.desktop;')
-        personal = '[Default Applications]\nx-scheme-handler/https=firefox.desktop;\n'
-        mimeapps.write_text(personal)
-        self.run_session()
-        self.assertEqual(mimeapps.read_text(), personal)
 
     def test_existing_and_dangling_symlinks_are_preserved(self):
         (self.config / 'hypr').mkdir(parents=True)
@@ -111,9 +99,35 @@ class DesktopSeedTests(unittest.TestCase):
         self.assertNotIn('session-started', result.stdout)
 
 class LoginPolicyTests(unittest.TestCase):
+    def test_shared_login_resources_need_no_hyprland_sources_or_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for directory in ['scripts/lib', 'scripts/session']:
+                (root / directory).mkdir(parents=True)
+            shutil.copy(PROJECT / 'scripts/lib/config-files.sh', root / 'scripts/lib')
+            shutil.copy(PROJECT / 'scripts/session/aska-session.sh', root / 'scripts/session')
+            result = subprocess.run(['bash', '-c', r'''
+set -euo pipefail
+project_dir=$2
+source "$1/scripts/modules/desktop.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+declare -A module_exclusive=([example]=desktop-compositor)
+steps=(desktop example)
+module_example_launcher() { echo /usr/local/bin/aska-example; }
+module_desktop_preflight unprivileged
+module_desktop_files
+module_desktop_greetd_config
+''', 'test', str(PROJECT), str(root)], text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('usr/local/lib/aska/session.sh', result.stdout)
+            self.assertIn('--cmd /usr/local/bin/aska-example', result.stdout)
+            self.assertNotIn('hyprland', result.stdout.lower())
+
     def generated(self, function, user='alex'):
         result = subprocess.run(
-            ['bash', '-c', 'source "$1/scripts/modules/desktop.sh"; admin_user=$2; "$3"',
+            ['bash', '-c', 'project_dir=$1; source "$1/scripts/lib/modules.sh"; '
+             'source "$1/scripts/modules/desktop.sh"; source "$1/scripts/modules/hyprland-core.sh"; '
+             'steps=(desktop hyprland-core); admin_user=$2; "$3"',
              'test', str(PROJECT), user, function], text=True, capture_output=True, check=True)
         return result.stdout
 
@@ -138,9 +152,9 @@ class LoginPolicyTests(unittest.TestCase):
 class DesktopSourceTests(unittest.TestCase):
     def test_incomplete_or_failed_source_inputs_stop_before_mutation(self):
         cases = [
-            ('hyprland-waybar', 'config/desktop', 'missing', 'desktop'),
+            ('hyprland-waybar', 'config/hyprland-core', 'missing', 'hyprland_core'),
             ('hyprland-waybar', 'config/chrome/mimeapps.list', 'missing', 'chrome'),
-            ('hyprland-waybar', 'config/desktop/hypr/hyprland.lua', 'unreadable', 'desktop'),
+            ('hyprland-waybar', 'config/hyprland-core/hypr/hyprland.lua', 'unreadable', 'hyprland_core'),
             ('hyprland-waybar', 'config/waybar-desktop', 'missing', 'waybar'),
             ('hyprland-waybar', 'config/waybar-desktop/waybar/style.css', 'missing', 'waybar'),
             ('hyprland-waybar', 'config/waybar-desktop/hypr', 'symlink-directory', 'waybar'),
@@ -148,11 +162,22 @@ class DesktopSourceTests(unittest.TestCase):
             ('hyprland', 'config/hyprland-desktop/hypr/hyprlock.conf', 'unreadable', 'hyprland'),
             ('hyprland', 'config/hyprland-desktop/hypr', 'symlink-directory', 'hyprland'),
             ('lucid', 'config/lucid-desktop/lucid/aska-prefs.json', 'unreadable', 'lucid'),
-            ('hyprland-waybar', 'scripts/session/aska-hyprland', 'missing', 'desktop'),
+            ('hyprland-waybar', 'scripts/session/aska-hyprland', 'missing', 'hyprland_core'),
+            ('hyprland-waybar', 'scripts/session/aska-session.sh', 'missing', 'desktop'),
             ('lucid', 'scripts/session/aska-lucid', 'missing', 'lucid'),
             ('lucid', 'scripts/session/aska-lucid-before-start', 'missing', 'lucid'),
             ('lucid', 'config/systemd/greetd-lucid.conf', 'missing', 'lucid'),
-            ('hyprland-waybar', '', 'enumeration', 'desktop'),
+            ('hyprland-waybar', '', 'enumeration', 'hyprland_core'),
+            ('niri', 'scripts/session/aska-niri', 'missing', 'niri_core'),
+            ('niri', 'config/niri-core/niri/config.kdl', 'missing', 'niri_core'),
+            ('niri', 'config/niri-core/xdg-desktop-portal/niri-portals.conf', 'missing', 'niri_core'),
+            ('niri', 'config/niri-desktop/systemd/user/aska-niri-idle.service', 'missing', 'niri'),
+            ('niri', 'config/niri-desktop/swaylock/config', 'missing', 'niri'),
+            ('niri', 'config/niri-desktop/niri', 'symlink-directory', 'niri'),
+            ('niri-noctalia', 'config/noctalia-desktop/noctalia/config.toml', 'missing', 'noctalia'),
+            ('niri-noctalia', 'config/noctalia-desktop/niri/aska-shell.kdl', 'missing', 'noctalia'),
+            ('niri', '', 'enumeration', 'niri_core'),
+            ('niri-noctalia', '', 'enumeration', 'noctalia'),
             ('hyprland', '', 'enumeration', 'hyprland'),
             ('hyprland-waybar', '', 'enumeration', 'chrome'),
             ('lucid', '', 'enumeration', 'lucid'),
@@ -164,7 +189,7 @@ class DesktopSourceTests(unittest.TestCase):
                     shutil.copytree(PROJECT / directory, root / directory)
                 shutil.copy(PROJECT / 'setup.sh', root / 'setup.sh')
                 system = root / 'system'
-                for name in ['desktop', 'chrome', 'lucid']:
+                for name in ['desktop', 'chrome', 'hyprland-core', 'lucid', 'niri-core']:
                     module = root / f'scripts/modules/{name}.sh'
                     module.write_text(module.read_text()
                                       .replace('/etc/', str(system / 'etc') + '/')
@@ -181,7 +206,8 @@ class DesktopSourceTests(unittest.TestCase):
                 trace = root / 'trace'
                 for name in ['pacman', 'install', 'systemctl', 'chown', 'chmod', 'modprobe']:
                     command = commands / name
-                    command.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$TEST_TRACE"\n')
+                    query = '[ "$1" != -Q ] || exit 1\n' if name == 'pacman' else ''
+                    command.write_text('#!/bin/sh\n' + query + 'printf "%s\\n" "' + name + ' $*" >> "$TEST_TRACE"\n')
                     command.chmod(0o755)
                 if fault == 'enumeration':
                     command = commands / 'find'
@@ -203,7 +229,7 @@ class DesktopSourceTests(unittest.TestCase):
                 cli = subprocess.run(['bash', str(root / 'setup.sh'), '--apply', '--desktop', desktop],
                                      env=env, text=True, capture_output=True)
                 self.assertNotEqual(cli.returncode, 0)
-                self.assertIn('desktop source', cli.stderr)
+                self.assertIn('configuration source', cli.stderr)
                 self.assertFalse(trace.exists(), trace.read_text() if trace.exists() else '')
                 # Direct lifecycle consumers must also reject accidental empty
                 # sets instead of recording a selection or starting login.
@@ -211,16 +237,22 @@ class DesktopSourceTests(unittest.TestCase):
                     result = subprocess.run(['bash', '-c', r"""
 set -euo pipefail
 project_dir=$1
+source "$project_dir/scripts/lib/modules.sh"
+declare -A package_seen=()
 source "$project_dir/scripts/modules/desktop.sh"
 source "$project_dir/scripts/modules/chrome.sh"
+source "$project_dir/scripts/modules/hyprland-core.sh"
 source "$project_dir/scripts/modules/hyprland.sh"
 source "$project_dir/scripts/modules/waybar.sh"
 source "$project_dir/scripts/modules/lucid.sh"
+source "$project_dir/scripts/modules/niri-core.sh"
+source "$project_dir/scripts/modules/niri.sh"
+source "$project_dir/scripts/modules/noctalia.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 "module_${2}_${3}"
 """, 'test', str(root), owner, phase], env=env, text=True, capture_output=True)
                     self.assertNotEqual(result.returncode, 0, result.stderr)
-                    self.assertIn('desktop source', result.stderr)
+                    self.assertIn('configuration source', result.stderr)
                     self.assertFalse(trace.exists(), trace.read_text() if trace.exists() else '')
 
 

@@ -1,0 +1,5 @@
+# Description: Minimal Niri with locking, idle and graphical authentication
+desktop niri
+requires niri-core
+packages presets/desktop-niri-minimal.txt
+step niri

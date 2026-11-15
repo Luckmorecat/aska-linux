@@ -1,0 +1,19 @@
+# Native Noctalia v5.5.0 starter. User GUI state overrides this base configuration.
+[shell]
+polkit_agent = true
+
+[lockscreen]
+enabled = true
+lock_before_suspend = true
+grace_period_seconds = 0
+allow_empty_password = false
+
+[idle.behavior.lock]
+timeout = 600
+action = "lock"
+enabled = true
+
+[idle.behavior.screen-off]
+timeout = 660
+action = "screen_off"
+enabled = true

@@ -1,0 +1,5 @@
+# Official Arch packages; Niri owns session and automatic satellite integration.
+niri
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+xwayland-satellite

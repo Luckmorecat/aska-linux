@@ -93,6 +93,13 @@ This example applies to the seeded Lua configuration. If you use a legacy
 to the desktop, run `hyprctl reload` and `hyprctl configerrors`; the latter
 should be empty. Reapplying Aska deliberately preserves personal configuration.
 
+For either Niri profile, inspect `~/.config/niri/config.kdl` and its
+`aska-shell.kdl` include, then run `niri validate` from the console. With native
+Noctalia, run `noctalia config validate`; GUI overrides in
+`~/.local/state/noctalia/settings.toml` take precedence over the base TOML.
+Preserve personal files before repairing them from `/etc/aska/desktop`.
+See [Niri configuration](desktop-niri.md) for the selected profile's startup.
+
 For a broken greetd configuration, repair it from tty2 using the recorded
 backup or the expected configuration in the source. Restarting greetd ends any
 active desktop session, so save work first:

@@ -1,7 +1,8 @@
 # Lucid desktop
 
 Lucid is a separate desktop choice from the default `hyprland-waybar` and
-[minimal Hyprland](desktop-minimal.md). Lucid and Waybar both use Aska's
+[minimal Hyprland](desktop-minimal.md), with two further [Niri choices](desktop-niri.md).
+Lucid and Waybar both use Aska's
 Hyprland, greetd/tuigreet password login, Chrome, audio, graphical administrator
 identity and portal configuration. Lucid owns the bar, notifications, application
 launcher, screen locker and graphical authentication agent. Hypridle remains a
@@ -57,8 +58,9 @@ Clock app launchers. Integrations such as KDE Connect, SongRec music recognition
 and Pywal need their tools installed separately. The shell's settings show
 unavailable integrations.
 
-System starter files combine `config/desktop/`, `config/lucid-desktop/`, and
-`config/chrome/` for browser defaults.
+System starter files combine `config/hyprland-core/` and `config/lucid-desktop/`.
+The independent Chrome module uses `config/chrome/` for `/etc/xdg/mimeapps.list`
+system fallback defaults; personal browser preferences take precedence.
 `/etc/aska/desktop-shell` records the selected desktop. At first login, the user
 launcher creates a private writable Lucid copy under `~/.config/quickshell`,
 seeds upstream defaults plus Aska's compact bar, numbered workspaces and
@@ -98,12 +100,13 @@ copy requires a reviewed migration. This initial module targets new profiles.
 
 ## Conflict policy and recovery
 
-The two complete desktop presets are mutually exclusive. Conflict detection
+All five complete desktop profiles are mutually exclusive. Conflict detection
 runs before package changes, again after installation, and during verification.
 Lucid refuses installed Waybar, Mako, Dunst, SwayNC, Fuzzel, Mate Polkit,
 Hyprlock or Swayidle; Waybar refuses `aska-lucid`, Dunst, SwayNC and Swayidle.
 The local Lucid package also
-declares these conflicts to pacman. Shared Hypridle, Polkit, audio and portal
+declares these conflicts to pacman. Niri and Noctalia are also refused by the
+Hyprland profiles. Shared Hypridle, Polkit, audio and portal
 packages are allowed.
 
 Aska refuses changing a configured desktop or adopting an existing personal

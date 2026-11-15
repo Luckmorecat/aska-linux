@@ -1,0 +1,4 @@
+# Description: Niri compositor, session, portals and X11 satellite
+requires desktop-core
+packages presets/desktop-niri.txt
+step niri-core

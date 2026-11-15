@@ -17,7 +17,11 @@ class MinimalDesktopLifecycleTests(unittest.TestCase):
         self.trace = self.root / 'trace'
         self.backups = self.root / 'backups'
         source = (PROJECT / 'scripts/modules/desktop.sh').read_text()
-        source = (source.replace('/etc/', str(self.system / 'etc') + '/')
+        helper = self.root / 'config-files.sh'
+        helper.write_text((PROJECT / 'scripts/lib/config-files.sh').read_text()
+                          .replace('/$file', '$TEST_SYSTEM/$file'))
+        source = (source.replace('source "$project_dir/scripts/lib/config-files.sh"', f'source "{helper}"')
+                  .replace('/etc/', str(self.system / 'etc') + '/')
                   .replace('parent=/$file', 'parent="$TEST_SYSTEM/$file"')
                   .replace('== 0:644', f'== {os.getuid()}:644'))
         self.module = self.root / 'desktop.sh'

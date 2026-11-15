@@ -1,68 +1,95 @@
 #!/usr/bin/env bash
+source "$project_dir/scripts/lib/config-files.sh"
 
 module_desktop_plan() {
-  printf '  - Install Hyprland and greetd/tuigreet password login on tty1; enable graphical boot.\n'
+  printf '  - Install greetd/tuigreet password login on tty1; enable graphical boot.\n'
   printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
   printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
 }
 
-# Validate complete owner-declared inputs, then check enumeration separately so a
-# failed producer can never look like an empty successful lifecycle operation.
-module_desktop_require_source() {
-  [[ -f $1 && -r $1 && ! -L $1 ]] || die "Missing, unreadable or symlinked desktop source: $1"
+# The compositor provider owns its launcher; the shared lifecycle only consumes it.
+module_desktop_launcher() {
+  local module
+  for module in "${steps[@]}"; do
+    if [[ " ${module_exclusive[$module]:-} " == *' desktop-compositor '* ]]; then
+      module_desktop_compositor_launcher "$module"
+      return
+    fi
+  done
+  die 'No desktop compositor supplies a login launcher'
 }
 
-module_desktop_source_files() {
-  local directory=$1 required files file
-  shift
-  for required in "$@"; do module_desktop_require_source "$directory/$required"; done
-  files=$(find "$directory" -type f -print) || die "Cannot enumerate desktop sources: $directory"
-  [[ -n $files ]] || die "Empty desktop sources: $directory"
-  files=$(LC_ALL=C sort <<< "$files") || die "Cannot sort desktop sources: $directory"
-  # Required-file checks follow ancestor symlinks, but find omits symlinked
-  # subdirectories. Every mandatory input must reach the lifecycle resource set.
-  for required in "$@"; do
-    [[ $'\n'"$files"$'\n' == *$'\n'"$directory/$required"$'\n'* ]] || die "Required desktop source was not enumerated: $directory/$required"
-  done
-  while IFS= read -r file; do module_desktop_require_source "$file"; done <<< "$files"
-  printf '%s\n' "$files"
+module_desktop_compositor_launcher() {
+  local launcher
+  launcher=$("module_${1//-/_}_launcher") || return 1
+  [[ $launcher =~ ^/usr/local/bin/[a-zA-Z0-9_-]+$ ]] || die 'Invalid desktop session launcher'
+  printf '%s\n' "$launcher"
+}
+
+# A compositor owns config/<module>/, its sources hook and its launcher basename
+# under scripts/session/. These helpers share only the managed-file lifecycle.
+module_desktop_compositor_files() {
+  local compositor=$1 files file launcher
+  files=$("module_${compositor//-/_}_sources") || return 1
+  launcher=$(module_desktop_compositor_launcher "$compositor") || return 1
+  printf 'usr/local/bin/%s\n' "${launcher##*/}"
+  while IFS= read -r file; do
+    printf 'etc/aska/desktop/%s\n' "${file#"$project_dir/config/$compositor/"}"
+  done <<< "$files"
+}
+module_desktop_compositor_backup() {
+  local files file
+  files=$(module_desktop_compositor_files "$1") || return 1
+  while IFS= read -r file; do save_file "$file"; done <<< "$files"
+}
+module_desktop_compositor_configure() {
+  local compositor=$1 files file relative launcher
+  files=$("module_${compositor//-/_}_sources") || return 1
+  launcher=$(module_desktop_compositor_launcher "$compositor") || return 1
+  while IFS= read -r file; do
+    relative=${file#"$project_dir/config/$compositor/"}
+    install -D -m 0644 "$file" "/etc/aska/desktop/$relative"
+  done <<< "$files"
+  install -D -m 0755 "$project_dir/scripts/session/${launcher##*/}" "$launcher"
+}
+module_desktop_compositor_verify() {
+  local compositor=$1 files sources file relative expected_mode launcher
+  files=$(module_desktop_compositor_files "$compositor") || return 1
+  sources=$("module_${compositor//-/_}_sources") || return 1
+  launcher=$(module_desktop_compositor_launcher "$compositor") || return 1
+  cmp -s "$project_dir/scripts/session/${launcher##*/}" "$launcher" || die 'Desktop session launcher differs'
+  while IFS= read -r file; do
+    expected_mode=644
+    [[ /$file != "$launcher" ]] || expected_mode=755
+    [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == "0:$expected_mode" ]] || die "Desktop file ownership or permissions differ: /$file"
+  done <<< "$files"
+  while IFS= read -r file; do
+    relative=${file#"$project_dir/config/$compositor/"}
+    cmp -s "$file" "/etc/aska/desktop/$relative" || die "Desktop starter file differs: $relative"
+  done <<< "$sources"
 }
 
 module_desktop_sources() {
-  module_desktop_require_source "$project_dir/scripts/session/aska-hyprland"
-  module_desktop_source_files "$project_dir/config/desktop" \
-    hypr/hyprland.lua xdg-desktop-portal/hyprland-portals.conf
+  module_config_require_source "$project_dir/scripts/session/aska-session.sh"
+  printf '%s\n' "$project_dir/scripts/session/aska-session.sh"
 }
 
 module_desktop_files() {
-  local file files
-  files=$(module_desktop_sources) || return 1
-  printf '%s\n' etc/greetd/config.toml usr/local/bin/aska-hyprland \
+  local sources
+  sources=$(module_desktop_sources) || return 1
+  printf '%s\n' etc/greetd/config.toml usr/local/lib/aska/session.sh \
     etc/polkit-1/rules.d/40-aska-admin.rules
-  while IFS= read -r file; do
-    printf 'etc/aska/desktop/%s\n' "${file#"$project_dir/config/desktop/"}"
-  done <<< "$files"
-}
-
-module_desktop_check_files() {
-  local file parent
-  while IFS= read -r file; do
-    parent=/$file
-    while [[ $parent != / ]]; do
-      [[ ! -L $parent ]] || die "Refusing symlinked desktop path: $parent"
-      parent=$(dirname "$parent")
-    done
-    [[ ! -e /$file || -f /$file ]] || die "Expected regular desktop file: /$file"
-  done <<< "$1"
 }
 
 module_desktop_greetd_config() {
-  cat <<'CONFIG'
+  local launcher
+  launcher=$(module_desktop_launcher) || return 1
+  cat <<CONFIG
 # Managed by Aska: password login, no initial_session/autologin.
 [terminal]
 vt = 1
 [default_session]
-command = "tuigreet --time --remember --cmd /usr/local/bin/aska-hyprland"
+command = "tuigreet --time --remember --cmd $launcher"
 user = "greeter"
 CONFIG
 }
@@ -80,6 +107,7 @@ module_desktop_preflight() {
   local files
   if [[ $1 == unprivileged ]]; then
     files=$(module_desktop_sources) || return 1
+    module_desktop_launcher >/dev/null
   fi
   [[ $1 == privileged ]] || return 0
   local service status target console
@@ -90,7 +118,7 @@ module_desktop_preflight() {
   fi
   files=$(module_desktop_files) || return 1
   # System files must never traverse a symlink supplied by another user.
-  module_desktop_check_files "$files"
+  module_config_check_files "$files"
   for service in greetd; do
     status=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
     [[ $status != masked && $status != masked-runtime ]] || die "Review masked $service before installing the desktop"
@@ -109,8 +137,10 @@ module_desktop_preflight() {
     # Accept the package's unmodified factory file only.
     pacman -Qii greetd 2>/dev/null | grep -Eq '(^|[[:space:]])/etc/greetd/config.toml[[:space:]]+\[unmodified\]$' || die 'Existing custom greetd configuration needs manual review'
   fi
+  local launcher
+  launcher=$(module_desktop_launcher) || return 1
   if [[ ! -d /etc/aska/desktop ]]; then
-    [[ ! -e /usr/local/bin/aska-hyprland && ! -e /etc/polkit-1/rules.d/40-aska-admin.rules ]] || die 'Unmanaged Aska desktop paths already exist'
+    [[ ! -e $launcher && ! -L $launcher && ! -e /usr/local/lib/aska/session.sh && ! -e /etc/polkit-1/rules.d/40-aska-admin.rules ]] || die 'Unmanaged Aska desktop paths already exist'
   fi
 }
 
@@ -135,17 +165,10 @@ module_desktop_restore_before_files() {
 }
 
 module_desktop_configure() {
-  local file relative files
-  files=$(module_desktop_sources) || return 1
-  local version
-  version=$(pacman -Q hyprland | awk '{print $2}')
-  (( $(vercmp "$version" 0.57) >= 0 )) || die 'Aska desktop requires Hyprland 0.57 or newer (Lua configuration)'
-  install -d -m 0755 /etc/aska/desktop /etc/greetd /usr/local/bin
-  while IFS= read -r file; do
-    relative=${file#"$project_dir/config/desktop/"}
-    install -D -m 0644 "$file" "/etc/aska/desktop/$relative"
-  done <<< "$files"
-  install -m 0755 "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland
+  local sources
+  sources=$(module_desktop_sources) || return 1
+  install -d -m 0755 /etc/aska/desktop /etc/greetd
+  install -D -m 0644 "$project_dir/scripts/session/aska-session.sh" /usr/local/lib/aska/session.sh
   module_desktop_greetd_config > /etc/greetd/config.toml
   chown root:root /etc/greetd/config.toml
   chmod 0644 /etc/greetd/config.toml
@@ -175,7 +198,7 @@ module_desktop_shell_preflight() {
   if [[ -f /etc/aska/desktop-shell ]]; then
     [[ $(cat /etc/aska/desktop-shell) == "$shell" ]] || die 'A different Aska desktop is configured; automatic desktop migration is not supported'
   fi
-  module_desktop_check_files "$files"
+  module_config_check_files "$files"
 }
 
 module_desktop_shell_backup() {
@@ -211,22 +234,15 @@ module_desktop_shell_verify() {
 }
 
 module_desktop_verify() {
-  local files sources
+  local files
   files=$(module_desktop_files) || return 1
-  sources=$(module_desktop_sources) || return 1
   cmp -s <(module_desktop_greetd_config) /etc/greetd/config.toml || die 'Managed password-login configuration differs'
   cmp -s <(module_desktop_polkit_config) /etc/polkit-1/rules.d/40-aska-admin.rules || die 'Graphical administrator identity differs'
-  cmp -s "$project_dir/scripts/session/aska-hyprland" /usr/local/bin/aska-hyprland || die 'Desktop session launcher differs'
-  local file relative expected_mode
+  cmp -s "$project_dir/scripts/session/aska-session.sh" /usr/local/lib/aska/session.sh || die 'Desktop seeding helper differs'
+  local file
   while IFS= read -r file; do
-    expected_mode=644
-    [[ $file != usr/local/bin/aska-hyprland ]] || expected_mode=755
-    [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == "0:$expected_mode" ]] || die "Desktop file ownership or permissions differ: /$file"
+    [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == 0:644 ]] || die "Desktop file ownership or permissions differ: /$file"
   done <<< "$files"
-  while IFS= read -r file; do
-    relative=${file#"$project_dir/config/desktop/"}
-    cmp -s "$file" "/etc/aska/desktop/$relative" || die "Desktop starter file differs: $relative"
-  done <<< "$sources"
   [[ $(systemctl get-default) == graphical.target ]] || die 'Graphical boot target is not selected'
   systemctl is-enabled greetd.service
   systemctl is-active greetd.service

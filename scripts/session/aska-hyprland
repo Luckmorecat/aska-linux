@@ -1,29 +1,21 @@
 #!/usr/bin/env bash
-# Run as the logging-in user, never root. Seed missing files, retain edits.
+# Run as the logging-in user; Hyprland owns its legacy-config/provenance rules.
 set -euo pipefail
 (( EUID != 0 )) || { printf 'Log in as a regular user.\n' >&2; exit 1; }
-umask 077
-defaults=/etc/aska/desktop
-config=${XDG_CONFIG_HOME:-$HOME/.config}
-sources=$(find "$defaults" -type f -print)
-[[ -n $sources ]] || { printf 'Desktop starter files are missing.\n' >&2; exit 1; }
-while IFS= read -r source; do
-  relative=${source#"$defaults/"}
-  target=$config/$relative
-  if [[ $relative == hypr/hyprland.lua && ( -e $config/hypr/hyprland.conf || -L $config/hypr/hyprland.conf ) ]]; then
-    continue
-  fi
-  [[ ! -e $target && ! -L $target ]] || continue
-  mkdir -p -- "$(dirname -- "$target")"
-  cp --no-clobber -- "$source" "$target"
-  # Record provenance only when this login seeded the main compositor config.
-  # Publishing it here also preserves recognition if a later seed needs retry.
-  profile=$config/hypr/.aska-profile
+source /usr/local/lib/aska/session.sh
+
+aska_seed_skip() {
+  [[ $1 == hypr/hyprland.lua && ( -e $2/hypr/hyprland.conf || -L $2/hypr/hyprland.conf ) ]]
+}
+aska_seeded() {
+  local relative=$1 config=$2 target=$3 profile=$2/hypr/.aska-profile
+  # Record provenance only when this login seeded the compositor configuration.
+  # It remains available if a later seed fails or system configuration rolls back.
   if [[ $relative == hypr/hyprland.lua && ! -L $config && ! -L $config/hypr && ! -L $target && ! -e $profile && ! -L $profile && -f /etc/aska/desktop-shell ]]; then
     cp --no-clobber -- /etc/aska/desktop-shell "$profile"
   fi
-done <<< "$sources"
-if [[ -e /etc/aska/session-before-start || -L /etc/aska/session-before-start ]]; then
-  /etc/aska/session-before-start
-fi
+}
+defaults=/etc/aska/desktop
+aska_seed_config "$defaults"
+aska_session_before_start
 exec start-hyprland

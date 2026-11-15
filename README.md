@@ -1,14 +1,17 @@
 # Aska Linux
 
-A lean, convenient Arch Linux setup built around Hyprland. Aska keeps the
-useful parts of a complete desktop while making every package, service, and
-configuration choice deliberate and understandable.
+A lean, convenient Arch Linux setup with complete Hyprland and Niri choices.
+Aska keeps the useful parts of a complete desktop while making every package,
+service, and configuration choice deliberate and understandable.
 
 Aska targets physical x86-64 machines with a reproducible configuration on top
 of Arch: explicit package lists, system configuration, per-user dotfiles, and
 small, repeatable setup steps. The VM playground is the development and testing
 environment. Current integration evidence comes from that playground; physical
 hardware validation is still pending.
+Those VM checkpoints describe their recorded commits. The shared desktop
+refactor and new Niri profiles currently have local configuration and lifecycle
+evidence; fresh Niri console and screen-sharing validation remain pending.
 
 ## Principles
 
@@ -55,8 +58,8 @@ expires. Confirm before rebooting, then use `--verify`.
 
 The runner configures administration and selected services on an existing
 system. Disk preparation and boot installation remain separate. Only one primary
-user is managed; multi-account provisioning has been removed. The Hyprland
-desktop is available as an optional preset.
+user is managed; multi-account provisioning has been removed. Desktop profiles
+are optional presets.
 
 With no `--preset` arguments, `./setup.sh` selects `hyprland-waybar`, the Hyprland
 desktop with the compact Waybar design. Choose `--desktop hyprland` for a
@@ -67,9 +70,24 @@ locking and authentication, or `--desktop lucid` for the
 combining security, VM or hardware presets, include `--preset desktop-hyprland`
 for Waybar, or select any desktop with `--desktop NAME`. `--list-desktops` lists
 registered names and aliases; `--desktop hyprland-waybar` selects Waybar explicitly.
-All three desktops share login, audio and portal setup. Waybar and Lucid also
-include Chrome; minimal Hyprland adds no browser, bar, launcher or notification
-shell. Competing desktop selections/packages are refused.
+The five complete choices are:
+
+| `--desktop` | Included interface | Browser |
+| --- | --- | --- |
+| `hyprland` | Minimal Hyprland, Hyprlock/Hypridle and MATE authentication | Optional |
+| `hyprland-waybar` (default) | Hyprland, Waybar, Mako and Fuzzel | Chrome |
+| `lucid` (`lucid-shell` alias) | Hyprland and pinned Lucid | Chrome |
+| `niri` | Minimal Niri, Swaylock/Swayidle and MATE authentication | Optional |
+| `niri-noctalia` | Niri and native Noctalia | Optional |
+
+All share password login, terminal and audio. Each compositor owns its session
+and portals. See [the Niri guide](docs/desktop-niri.md) for both new alternatives.
+The minimal profiles add no bar, launcher or notification shell. Chrome is an
+independent module: add `--preset chrome` to base or any desktop, for example
+`./setup.sh --desktop niri-noctalia --preset chrome --plan`. Waybar and Lucid
+retain their Chrome inclusion. Chrome owns system browser fallback defaults;
+personal MIME preferences take precedence. Competing desktop selections and
+packages are refused; Aska does not migrate or coinstall desktop profiles.
 Desktop names, aliases and the default are registered in preset metadata;
 adding another desktop does not require changing the runner. See
 [desktop registration](docs/modules.md#registering-a-desktop).
@@ -138,6 +156,7 @@ are proposals to evaluate when their milestones arrive.
 - `vm/docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
 - `docs/desktop-minimal.md` — minimal Hyprland selection, included essentials, and controls.
+- `docs/desktop-niri.md` — minimal Niri and native Noctalia selections, controls and validation limits.
 - `docs/hardware.md` — AMD/NVIDIA presets, compatibility, and physical GPU validation.
 - `vm/docs/desktop-validation.md` — desktop acceptance evidence and hardware limitations.
 - `vm/docs/lucid-desktop-validation.md` — fresh Arch validation of the default Waybar and explicit Lucid desktops.

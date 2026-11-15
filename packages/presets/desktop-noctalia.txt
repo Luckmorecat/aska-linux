@@ -1,0 +1,2 @@
+# Native Noctalia v5 from Arch extra; no private runtime or Quickshell.
+noctalia

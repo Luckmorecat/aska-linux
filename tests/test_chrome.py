@@ -85,6 +85,112 @@ esac
         self.assertIn('userdel aska-chrome-', trace)
         self.assertNotIn('pacman -U ', trace)
 
+class ChromeDefaultsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.system = self.root / 'system'
+        for directory in ['scripts', 'presets', 'packages']:
+            shutil.copytree(PROJECT / directory, self.root / directory)
+        shutil.copytree(PROJECT / 'config/chrome', self.root / 'config/chrome')
+        shutil.copy(PROJECT / 'setup.sh', self.root / 'setup.sh')
+        # Independence includes being able to load and preflight without any
+        # desktop code or starter tree present, rather than just a module list.
+        for module in (self.root / 'scripts/modules').glob('*.sh'):
+            if module.stem not in ['chrome', 'admin']:
+                module.unlink()
+        chrome = self.root / 'scripts/modules/chrome.sh'
+        chrome.write_text(chrome.read_text()
+                          .replace('/etc/', str(self.system / 'etc') + '/')
+                          .replace('== 0:644', f'== {os.getuid()}:644'))
+        helper = self.root / 'scripts/lib/config-files.sh'
+        helper.write_text(helper.read_text().replace('/$file', '${TEST_SYSTEM}/$file'))
+        transaction = self.root / 'scripts/lib/transaction.sh'
+        transaction.write_text(transaction.read_text()
+                               .replace('/$relative', '${TEST_SYSTEM}/$relative')
+                               .replace('state=/var/lib/aska', 'state="$TEST_STATE"'))
+        runner = self.root / 'scripts/lib/runner.sh'
+        runner.write_text(runner.read_text().replace('/usr/share/omarchy', str(self.root / 'no-omarchy')))
+        with (self.root / 'scripts/lib/bootstrap.sh').open('a') as script:
+            script.write('\ncheck_platform() { :; }\nroot_preflight() { module_chrome_preflight privileged; }\n')
+        with (self.root / 'scripts/modules/admin.sh').open('a') as script:
+            script.write('\nmodule_admin_preflight() { admin_home=$HOME; }\n')
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        for name, body in [('pacman', 'exit 0'), ('logger', 'exit 0')]:
+            command = self.bin / name
+            command.write_text('#!/bin/sh\n' + body + '\n')
+            command.chmod(0o755)
+        self.personal = self.root / 'home/.config/mimeapps.list'
+        self.personal.parent.mkdir(parents=True)
+        self.personal.write_text('[Default Applications]\nx-scheme-handler/https=firefox.desktop;\n')
+        self.original = self.personal.read_text()
+        self.state = self.root / 'state'
+        (self.state / 'backups').mkdir(parents=True)
+        self.env = {**os.environ, 'HOME': str(self.personal.parent.parent),
+                    'TEST_SYSTEM': str(self.system), 'TEST_STATE': str(self.state),
+                    'PATH': str(self.bin) + ':' + os.environ['PATH']}
+
+    def test_independent_plan_and_defaults_lifecycle_preserve_personal_choices(self):
+        result = subprocess.run(['bash', str(self.root / 'setup.sh'), '--preset', 'chrome', '--plan'],
+                                env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.system / 'etc/xdg/mimeapps.list').exists())
+        self.assertFalse((self.state / 'pending').exists())
+        result = subprocess.run(['bash', '-c', r'''
+set -euo pipefail
+project_dir=$1
+source "$project_dir/scripts/modules/chrome.sh"
+source "$project_dir/scripts/lib/transaction.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+module_chrome_preflight unprivileged
+module_chrome_preflight privileged
+state=$TEST_STATE
+admin_user=alex
+ssh_source=
+selected_presets=(base chrome)
+modules_run() { module_chrome_backup; }
+arm_rollback() { :; }
+begin_transaction
+module_chrome_configure
+module_chrome_verify
+trap - EXIT
+''', 'test', str(self.root)], env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        defaults = self.system / 'etc/xdg/mimeapps.list'
+        self.assertEqual(defaults.read_text(), (PROJECT / 'config/chrome/mimeapps.list').read_text())
+        self.assertEqual(self.personal.read_text(), self.original)
+        backup = Path((self.state / 'pending').read_text().strip())
+        self.assertEqual((backup / 'absent').read_text(), 'etc/xdg/mimeapps.list\n')
+        result = subprocess.run(['bash', str(backup / 'rollback.sh')], env=self.env,
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(defaults.exists())
+        self.assertEqual(self.personal.read_text(), self.original)
+
+    def test_unmanaged_system_mime_associations_stop_before_backup_or_changes(self):
+        defaults = self.system / 'etc/xdg/mimeapps.list'
+        defaults.parent.mkdir(parents=True)
+        original = '[Default Applications]\napplication/pdf=personal-reader.desktop;\n'
+        defaults.write_text(original)
+        result = subprocess.run(['bash', '-c', r'''
+set -euo pipefail
+project_dir=$1
+source "$project_dir/scripts/modules/chrome.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+save_file() { touch "$project_dir/unexpected-backup"; }
+module_chrome_preflight privileged
+module_chrome_backup
+module_chrome_configure
+''', 'test', str(self.root)], env=self.env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Existing system MIME defaults need manual review', result.stderr)
+        self.assertFalse((self.root / 'unexpected-backup').exists())
+        self.assertEqual(defaults.read_text(), original)
+        self.assertEqual(self.personal.read_text(), self.original)
+
+
 class ChromeMetadataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

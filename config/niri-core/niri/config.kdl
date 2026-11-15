@@ -1,0 +1,38 @@
+// Aska Niri starter. Personal copies are preserved on login and reapply.
+input {
+    keyboard { xkb { layout "us"; }; }
+    touchpad { tap; natural-scroll; }
+}
+layout {
+    gaps 12
+    default-column-width { proportion 0.5; }
+    focus-ring { width 2; active-color "#89b4fa"; inactive-color "#45475a"; }
+}
+
+binds {
+    Mod+Return { spawn "kitty"; }
+    Mod+Q { close-window; }
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-up; }
+    Mod+Down { focus-window-down; }
+    Mod+Shift+Left { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up { move-window-up; }
+    Mod+Shift+Down { move-window-down; }
+    Mod+Page_Up { focus-workspace-up; }
+    Mod+Page_Down { focus-workspace-down; }
+    Mod+Ctrl+Page_Up { move-column-to-workspace-up; }
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+F { fullscreen-window; }
+    Mod+V { toggle-window-floating; }
+    Mod+Shift+E { quit; }
+    Print { screenshot; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.5" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+}
+
+// The selected complete profile owns startup and launcher/lock bindings.
+include "aska-shell.kdl"
+// Niri >=25.08 starts xwayland-satellite >=0.7 on demand. Do not set DISPLAY.

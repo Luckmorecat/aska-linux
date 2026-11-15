@@ -4,7 +4,7 @@ module_waybar_plan() {
   printf '  - Select the compact Waybar desktop: Mako, Fuzzel, Hyprlock and Mate Polkit.\n'
 }
 module_waybar_sources() {
-  module_desktop_source_files "$project_dir/config/waybar-desktop" \
+  module_config_source_files "$project_dir/config/waybar-desktop" \
     hypr/aska-shell.lua hypr/hypridle.conf hypr/hyprlock.conf \
     systemd/user/aska-polkit-agent.service waybar/config.jsonc waybar/style.css
 }

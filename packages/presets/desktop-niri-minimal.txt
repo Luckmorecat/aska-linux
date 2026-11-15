@@ -1,0 +1,4 @@
+# Small standalone tools, without a bar, launcher or notification shell.
+swaylock
+swayidle
+mate-polkit

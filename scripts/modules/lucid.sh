@@ -8,10 +8,10 @@ module_lucid_plan() {
   printf '  - Reject competing desktop packages; no automatic removal or desktop migration.\n'
 }
 module_lucid_sources() {
-  module_desktop_require_source "$project_dir/scripts/session/aska-lucid"
-  module_desktop_require_source "$project_dir/scripts/session/aska-lucid-before-start"
-  module_desktop_require_source "$project_dir/config/systemd/greetd-lucid.conf"
-  module_desktop_source_files "$project_dir/config/lucid-desktop" \
+  module_config_require_source "$project_dir/scripts/session/aska-lucid"
+  module_config_require_source "$project_dir/scripts/session/aska-lucid-before-start"
+  module_config_require_source "$project_dir/config/systemd/greetd-lucid.conf"
+  module_config_source_files "$project_dir/config/lucid-desktop" \
     hypr/aska-shell.lua lucid/aska-prefs.json matugen/config.toml \
     systemd/user/aska-lucid.service
 }
@@ -39,7 +39,7 @@ module_lucid_preflight() {
     privileged)
       module_desktop_shell_preflight lucid
       files=$(module_lucid_extra_files)
-      module_desktop_check_files "$files"
+      module_config_check_files "$files"
       local status
       status=$(systemctl is-enabled bluetooth.service 2>/dev/null || true)
       [[ $status != masked && $status != masked-runtime ]] || die 'Review masked Bluetooth service before selecting Lucid'

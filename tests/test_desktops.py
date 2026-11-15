@@ -1,5 +1,6 @@
 """Registered desktop discovery, aliases and selection without host changes."""
 from pathlib import Path
+from itertools import permutations
 import shutil
 import subprocess
 import tempfile
@@ -42,17 +43,28 @@ check_platform() {
             (['--desktop', 'lucid', '--preset', 'desktop-hyprland'], 'lucid', {'waybar'}),
             (['--preset', 'lucid'], 'lucid', {'waybar'}),
             (['--preset', 'base', '--desktop', 'lucid'], 'lucid', {'waybar'}),
+            (['--desktop', 'niri'], 'niri', {'hyprland', 'xdg-desktop-portal-hyprland', 'noctalia', 'waybar', 'mako', 'fuzzel', 'quickshell', 'base-devel', 'curl'}),
+            (['--preset', 'niri'], 'niri', {'hyprland', 'noctalia'}),
+            (['--desktop', 'niri-noctalia'], 'noctalia', {'hyprland', 'xdg-desktop-portal-hyprland', 'swayidle', 'swaylock', 'hypridle', 'hyprlock', 'mate-polkit', 'waybar', 'mako', 'fuzzel', 'quickshell', 'base-devel', 'curl'}),
+            (['--preset', 'niri-noctalia'], 'noctalia', {'hyprland', 'swayidle', 'mate-polkit'}),
         ]:
             with self.subTest(args=args):
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 lines = dict(line.split('=', 1) for line in result.stdout.splitlines())
-                expected = ['admin', 'desktop']
-                if chosen != 'hyprland':
+                niri = chosen in {'niri', 'noctalia'}
+                expected = ['admin', 'desktop', 'niri-core' if niri else 'hyprland-core']
+                if chosen in {'waybar', 'lucid'}:
                     expected.append('chrome')
                 self.assertEqual(lines['steps'].split(), expected + [chosen])
                 packages = set(lines['packages'].split())
-                self.assertTrue({'hyprland', 'greetd', 'pipewire', 'polkit', 'hypridle'} <= packages)
+                self.assertTrue({'greetd', 'kitty', 'pipewire', 'wireplumber', 'polkit'} <= packages)
+                if niri:
+                    self.assertNotIn('chrome', lines['steps'])
+                    self.assertTrue({'niri', 'xdg-desktop-portal-gnome', 'xdg-desktop-portal-gtk', 'xwayland-satellite'} <= packages)
+                    self.assertTrue(({'swaylock', 'swayidle', 'mate-polkit'} if chosen == 'niri' else {'noctalia'}) <= packages)
+                else:
+                    self.assertTrue({'hyprland', 'hypridle'} <= packages)
                 self.assertTrue(packages.isdisjoint(excluded))
 
     def test_minimal_desktop_never_loads_the_browser_or_other_shells(self):
@@ -60,13 +72,28 @@ check_platform() {
             (self.root / f'scripts/modules/{name}.sh').write_text('exit 99\n')
         result = self.run_setup('--desktop', 'hyprland')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('steps=admin desktop hyprland\n', result.stdout)
+        self.assertIn('steps=admin desktop hyprland-core hyprland\n', result.stdout)
 
     def test_explicit_base_still_supports_a_system_without_a_desktop(self):
         result = self.run_setup('--preset', 'base')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('steps=admin\n', result.stdout)
         self.assertNotIn('hyprland', result.stdout)
+
+    def test_chrome_composes_with_base_and_each_desktop_once(self):
+        for args in [('--preset', 'base'), ('--desktop', 'hyprland'),
+                     ('--desktop', 'hyprland-waybar'), ('--desktop', 'lucid'),
+                     ('--desktop', 'niri'), ('--desktop', 'niri-noctalia')]:
+            for selection in [(*args, '--preset', 'chrome'), ('--preset', 'chrome', *args)]:
+                with self.subTest(selection=selection):
+                    result = self.run_setup(*selection)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    selected = dict(line.split('=', 1) for line in result.stdout.splitlines())
+                    steps = selected['steps'].split()
+                    self.assertEqual(steps.count('chrome'), 1)
+                    if args == ('--preset', 'base'):
+                        self.assertEqual(steps, ['admin', 'chrome'])
+                        self.assertNotIn('hyprland', selected['packages'])
 
     def test_selector_replaces_direct_desktop_presets_in_either_direction(self):
         for chosen, previous, module in [
@@ -80,7 +107,7 @@ check_platform() {
                                         '--preset', 'vm', '--desktop', chosen)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 selected = dict(line.split('=', 1) for line in result.stdout.splitlines())
-                expected = ['admin', 'firewall', 'desktop']
+                expected = ['admin', 'firewall', 'desktop', 'hyprland-core']
                 if module != 'hyprland':
                     expected.append('chrome')
                 self.assertEqual(selected['steps'].split(), expected + [module, 'guest-agent'])
@@ -118,7 +145,7 @@ check_platform() {
             with self.subTest(args=args):
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('steps=admin desktop chrome lucid\n', result.stdout)
+                self.assertIn('steps=admin desktop hyprland-core chrome lucid\n', result.stdout)
         self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
 
     def test_invalid_missing_and_repeated_desktop_arguments_are_rejected(self):
@@ -148,6 +175,8 @@ check_platform() {
                 self.assertIn('hyprland-waybar (default)', result.stdout)
                 self.assertIn('Minimal Hyprland', result.stdout)
                 self.assertIn('lucid-shell', result.stdout)
+                self.assertIn('niri-noctalia', result.stdout)
+                self.assertIn('Minimal Niri', result.stdout)
                 self.assertIn('Example $(touch unsafe)', result.stdout)
                 self.assertNotIn('steps=', result.stdout)
         self.assertFalse((self.root / 'unsafe').exists())
@@ -207,13 +236,11 @@ check_platform() {
         self.assertIn('Invalid preset file', result.stderr)
 
     def test_incompatible_presets_fail_in_both_orders_before_platform_checks(self):
-        for names in [('desktop-hyprland', 'lucid'), ('lucid', 'desktop-hyprland'),
-                      ('hyprland', 'desktop-hyprland'), ('desktop-hyprland', 'hyprland'),
-                      ('hyprland', 'lucid'), ('lucid', 'hyprland')]:
+        for names in permutations(['desktop-hyprland', 'lucid', 'hyprland', 'niri', 'niri-noctalia'], 2):
             with self.subTest(names=names):
                 result = self.run_setup('--preset', names[0], '--preset', names[1], '--apply')
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('both provide desktop-shell', result.stderr)
+                self.assertRegex(result.stderr, 'both provide desktop-(shell|compositor)')
                 self.assertNotIn('steps=', result.stdout)
 
     def test_common_core_alone_requires_a_shell_provider(self):
@@ -241,6 +268,11 @@ modules_check_package_conflicts "$3"
             ('waybar', 'hyprland', True), ('aska-lucid', 'hyprland', True),
             ('fuzzel', 'hyprland', True), ('hyprlock', 'hyprland', False),
             ('mate-polkit', 'hyprland', False), ('pipewire', 'hyprland', False),
+            ('niri', 'hyprland', True), ('noctalia', 'waybar', True),
+            ('hyprland', 'niri-core', True), ('xdg-desktop-portal-hyprland', 'niri-core', True),
+            ('noctalia', 'niri', True), ('hypridle', 'niri', True),
+            ('swayidle', 'noctalia', True), ('mate-polkit', 'noctalia', True),
+            ('polkit', 'noctalia', False), ('pipewire', 'noctalia', False),
         ]:
             with self.subTest(installed=installed, shell=shell):
                 result = subprocess.run(['bash', '-c', program, 'test', str(PROJECT), installed, shell],

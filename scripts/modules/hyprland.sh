@@ -4,7 +4,7 @@ module_hyprland_plan() {
   printf '  - Select minimal Hyprland: terminal, audio, portals, Hyprlock, Hypridle and Mate Polkit.\n'
 }
 module_hyprland_sources() {
-  module_desktop_source_files "$project_dir/config/hyprland-desktop" \
+  module_config_source_files "$project_dir/config/hyprland-desktop" \
     hypr/aska-shell.lua hypr/hypridle.conf hypr/hyprlock.conf \
     systemd/user/aska-polkit-agent.service
 }

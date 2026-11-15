@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run as the password-authenticated user; niri-session owns session integration.
+set -euo pipefail
+(( EUID != 0 )) || { printf 'Log in as a regular user.\n' >&2; exit 1; }
+source /usr/local/lib/aska/session.sh
+defaults=/etc/aska/desktop
+aska_seed_config "$defaults"
+aska_session_before_start
+exec niri-session

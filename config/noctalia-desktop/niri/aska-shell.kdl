@@ -1,0 +1,6 @@
+// Native Noctalia v5 starts after Niri is ready; it owns all shell services.
+spawn-at-startup "noctalia"
+binds {
+    Mod+D { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+L { spawn "noctalia" "msg" "session" "lock"; }
+}

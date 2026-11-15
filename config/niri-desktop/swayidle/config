@@ -1,0 +1,5 @@
+# -w waits until swaylock -f has acquired the lock before releasing sleep.
+timeout 300 'swaylock -f'
+timeout 600 'niri msg action power-off-monitors'
+before-sleep 'swaylock -f'
+lock 'swaylock -f'

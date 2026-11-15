@@ -117,17 +117,23 @@ class LucidSeedTests(unittest.TestCase):
         (self.origin / 'ASKA_COMMIT').write_text('d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00\n')
         # Redirect only system filesystem and command boundaries. Use the real
         # configure, backup, saved rollback, login seed and reapply preflight.
-        for name in ['desktop', 'lucid']:
+        (project / 'scripts/lib').mkdir()
+        (project / 'scripts/lib/config-files.sh').write_text(
+            (PROJECT / 'scripts/lib/config-files.sh').read_text().replace('/$file', '${TEST_SYSTEM}/$file'))
+        for name in ['desktop', 'hyprland-core', 'lucid']:
             code = (PROJECT / f'scripts/modules/{name}.sh').read_text()
             code = code.replace('/etc/', str(system / 'etc') + '/')
             code = code.replace('/usr/local/', str(system / 'usr/local') + '/')
             code = code.replace('/$file', '${TEST_SYSTEM}/$file')
+            code = code.replace('"0:$expected_mode"', f'"{os.getuid()}:$expected_mode"')
             (project / (name + '.sh')).write_text(code)
         common = project / 'scripts/session/aska-hyprland'
         common.write_text(common.read_text()
                           .replace('defaults=/etc/aska/desktop', 'defaults="' + str(system / 'etc/aska/desktop') + '"')
                           .replace('/etc/aska/desktop-shell', str(system / 'etc/aska/desktop-shell'))
-                          .replace('/etc/aska/session-before-start', str(system / 'etc/aska/session-before-start')))
+                          .replace('/usr/local/lib/aska/session.sh', str(system / 'usr/local/lib/aska/session.sh')))
+        helper = project / 'scripts/session/aska-session.sh'
+        helper.write_text(helper.read_text().replace('/etc/aska/session-before-start', str(system / 'etc/aska/session-before-start')))
         hook = project / 'scripts/session/aska-lucid-before-start'
         hook.write_text(hook.read_text().replace('/usr/local/bin/aska-lucid', str(system / 'usr/local/bin/aska-lucid')))
         shutil.copy(self.launcher, project / 'scripts/session/aska-lucid')
@@ -157,10 +163,13 @@ set -euo pipefail
 project_dir=$1
 source "$project_dir/desktop.sh"
 source "$project_dir/lucid.sh"
+source "$project_dir/hyprland-core.sh"
+declare -A module_exclusive=([hyprland-core]=desktop-compositor)
+steps=(desktop hyprland-core lucid)
 source "$project_dir/transaction.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 modules_check_package_conflicts() { :; }
-modules_run() { "module_desktop_$1"; "module_lucid_$1"; }
+modules_run() { "module_desktop_$1"; "module_hyprland_core_$1"; "module_lucid_$1"; }
 arm_rollback() { :; }
 pacman() { echo 'hyprland 0.57'; }
 state=$TEST_STATE
@@ -173,7 +182,9 @@ module_lucid_preflight privileged
 if [[ $2 == apply ]]; then
   begin_transaction
   module_desktop_configure
+  module_hyprland_core_configure
   module_lucid_configure
+  module_hyprland_core_verify
   trap - EXIT
 fi
 """
@@ -186,7 +197,7 @@ fi
         managed_hook.symlink_to(self.root / 'unrelated-hook')
         result = run('preflight')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Refusing symlinked desktop path', result.stderr)
+        self.assertIn('Refusing symlinked managed path', result.stderr)
         managed_hook.unlink()
         result = run('apply')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -218,7 +229,9 @@ fi
         self.assertEqual(restored.returncode, 0, restored.stderr)
         self.assertFalse((system / 'etc/aska/desktop-shell').exists())
         self.assertFalse((system / 'usr/local/bin/aska-lucid').exists())
-        for path in ['etc/aska/session-before-start', 'etc/modules-load.d/aska-lucid.conf',
+        for path in ['usr/local/lib/aska/session.sh', 'usr/local/bin/aska-hyprland',
+                     'etc/aska/desktop/hypr/hyprland.lua',
+                     'etc/aska/session-before-start', 'etc/modules-load.d/aska-lucid.conf',
                      'etc/systemd/system/greetd.service.d/50-aska-lucid.conf']:
             self.assertFalse((system / path).exists(), path)
         restored_services = services.read_text().splitlines()

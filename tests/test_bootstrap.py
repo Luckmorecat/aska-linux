@@ -154,6 +154,7 @@ apply_exit 1
                     .replace("/etc/ufw/ufw.conf", str(root / "ufw.conf")))
             capture = r'''
 set -euo pipefail
+project_dir=$1
 source "$1/scripts/lib/transaction.sh"
 source "$2/modules/firewall.sh"
 source "$2/modules/desktop.sh"

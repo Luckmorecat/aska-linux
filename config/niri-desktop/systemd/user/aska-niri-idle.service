@@ -1,0 +1,10 @@
+[Unit]
+Description=Aska Niri idle locking
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=/usr/bin/swayidle -w
+Restart=on-failure
+Slice=session.slice
