@@ -1,0 +1,39 @@
+# Aska's reviewed Lucid runtime. Do not run the upstream desktop installer.
+pkgname=aska-lucid
+pkgver=1.21
+pkgrel=1
+pkgdesc='Pinned Lucid desktop shell for Aska Hyprland sessions'
+arch=('any')
+url='https://github.com/Sn3akyy1/lucid'
+license=('MIT')
+depends=('quickshell' 'qt6-5compat' 'qt6-declarative' 'qt6-multimedia' 'qt6-webengine' 'python' 'hypridle' 'polkit')
+conflicts=('waybar' 'mako' 'dunst' 'swaync' 'fuzzel' 'mate-polkit' 'hyprlock' 'swayidle')
+options=('!strip' '!debug')
+_commit=d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00
+source=("lucid.tar.gz::https://codeload.github.com/Sn3akyy1/lucid/tar.gz/$_commit")
+sha256sums=('53f662731ee81ebb3048027a46c81d1e8e59840fca693bc166828d01bfcf23e5')
+noextract=('lucid.tar.gz')
+
+prepare() {
+  mkdir runtime
+  # Keep the runtime and its licenses; omit the large optional wallpaper pack
+  # and repository/install scaffolding. Nothing from upstream executes here.
+  bsdtar -xf "$srcdir/lucid.tar.gz" -C runtime --strip-components 1 \
+    --exclude="lucid-$_commit/wallpapers" \
+    --exclude="lucid-$_commit/.github" \
+    --exclude="lucid-$_commit/.vscode" \
+    --exclude="lucid-$_commit/install.sh" \
+    --exclude="lucid-$_commit/uninstall.sh" \
+    --exclude="lucid-$_commit/installer.qml"
+  printf '%s\n' "$_commit" > runtime/ASKA_COMMIT
+}
+
+package() {
+  install -d "$pkgdir/usr/share/aska/lucid"
+  cp -a "$srcdir/runtime/." "$pkgdir/usr/share/aska/lucid/"
+  install -Dm644 "$srcdir/runtime/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/runtime/assets/fonts/GoogleSansFlex.ttf" \
+    "$pkgdir/usr/share/fonts/TTF/aska-lucid-GoogleSansFlex.ttf"
+  install -m644 "$srcdir/runtime/assets/fonts/OFL-GoogleSansFlex.txt" \
+    "$pkgdir/usr/share/licenses/$pkgname/OFL-GoogleSansFlex.txt"
+}

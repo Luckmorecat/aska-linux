@@ -1,0 +1,111 @@
+# Lucid desktop
+
+Lucid is an alternative to the default compact Waybar desktop. Both use Aska's
+Hyprland, greetd/tuigreet password login, Chrome, audio, graphical administrator
+identity and portal configuration. Lucid owns the bar, notifications, application
+launcher, screen locker and graphical authentication agent. Hypridle remains a
+dependency and is configured by Lucid; the Polkit daemon remains shared.
+
+## Installation
+
+On a fresh, booted Arch installation, from a separate local console:
+
+```sh
+./setup.sh --lucid-desktop --plan
+sudo ./setup.sh --lucid-desktop --apply
+```
+
+Use `--user NAME` for another primary account. Add optional security, SSH, VM or
+GPU presets as in [bootstrap](bootstrap.md). `--lucid-desktop` adds the desktop
+even with other presets and replaces an explicit `--preset desktop-hyprland`.
+The equivalent standalone preset is `--preset lucid`.
+
+Test a new local password login and password-required sudo, then confirm within
+ten minutes, before rebooting:
+
+```sh
+sudo ./setup.sh --lucid-desktop --confirm
+sudo ./setup.sh --lucid-desktop --verify
+```
+
+Repeat the same user/preset/SSH arguments for each phase. No desktop selector
+defaults to Waybar when there are no explicit presets. `--preset base` alone
+continues to select an administration baseline without a desktop.
+
+## Package and configuration ownership
+
+Aska pins Lucid v1.21 at commit
+`d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00`. The reviewed recipe in
+`packages/lucid/PKGBUILD` checks the source archive SHA256 before extracting it.
+It builds `aska-lucid` as a temporary locked system user, then asks pacman to
+install it. The runtime lives under `/usr/share/aska/lucid`. Official Arch
+packages supply Quickshell, Qt and the selected feature dependencies. There is
+no AUR helper and Aska does not execute Lucid's upstream installer.
+
+The source archive currently includes a large optional wallpaper collection,
+so downloading it takes about 1.2 GiB. That collection is excluded from the
+installed runtime. Upstream code and asset license files are retained.
+The upstream dock applications, cursor plugin, SDDM theme and application-default
+changes are not installed automatically. Aska keeps greetd and the GTK file
+chooser portal. The module includes wallpaper palettes, image/video wallpapers,
+capture/OCR, recording, Cava, storage controls and the bundled Lumen, Lens and
+Clock app launchers. Integrations such as KDE Connect, SongRec music recognition
+and Pywal need their tools installed separately. The shell's settings show
+unavailable integrations.
+
+System starter files combine `config/desktop/` and `config/lucid-desktop/`.
+`/etc/aska/desktop-shell` records the selected desktop. At first login, the user
+launcher creates a private writable Lucid copy under `~/.config/quickshell`,
+seeds upstream defaults plus Aska's compact bar, numbered workspaces and
+five-minute idle lock, and copies theme/wallpaper helpers and a shell-only
+Matugen template. App launchers are registered without taking over MIME defaults
+or file chooser portals.
+It refuses an existing unmanaged Quickshell profile. Existing settings survive
+subsequent logins and reapplication. Upstream currently requires the default
+`~/.config` location; an alternative `XDG_CONFIG_HOME` is refused for Lucid.
+
+The user service `aska-lucid.service` starts with Hyprland and stops with the
+graphical session. Super+D toggles Lucid's launcher; Super+L locks through
+Lucid, and Super+E opens Lumen. Other shortcuts match the [shared desktop](desktop-hyprland.md).
+Lucid uses the distribution's login PAM service for password unlocking.
+
+The module enables BlueZ and loads the kernel's Bluetooth core at boot, even
+without an adapter. A managed greetd dependency starts the backend at login
+even when no hardware activates `bluetooth.target`. This lets Lucid's device queries finish promptly in VMs;
+actual pairing and radio operation require physical-hardware testing. Bluetooth
+service state, the module-load file and login dependency participate in configuration rollback.
+Some desktop dependencies pull in the OpenSSH package for client support. This
+does not enable sshd or change Aska's opt-in SSH policy.
+
+Aska retains its shared Hyprland Lua settings and shortcuts. Lucid's upstream
+full compositor configuration and its keybinding/settings modules are not
+installed; edit the Aska Lua files for those compositor settings. Shell settings
+such as bar layout, themes, dock and idle behavior remain available in Lucid.
+
+Lucid's daily update check is off in Aska's initial preferences. Update the
+reviewed pin/recipe through Aska rather than the in-shell installer. System
+package changes do not overwrite the user's writable runtime; updating that
+copy requires a reviewed migration. This initial module targets new profiles.
+
+## Conflict policy and recovery
+
+The two complete desktop presets are mutually exclusive. Conflict detection
+runs before package changes, again after installation, and during verification.
+Lucid refuses installed Waybar, Mako, Dunst, SwayNC, Fuzzel, Mate Polkit,
+Hyprlock or Swayidle; Waybar refuses `aska-lucid`, Dunst, SwayNC and Swayidle.
+The local Lucid package also
+declares these conflicts to pacman. Shared Hypridle, Polkit, audio and portal
+packages are allowed.
+
+Aska refuses changing a configured desktop or adopting an existing personal
+Hyprland/Quickshell profile for Lucid. It does not remove competing packages,
+disable arbitrary personal autostarts or migrate existing desktops. Review such
+a migration separately. Selecting a module controls Aska's installation; users
+can still install or configure other software manually afterward.
+
+Pending rollback restores managed system files and login service state; it does
+not undo package installation or remove personal files created at login. Use a
+text console for recovery and follow [maintenance and recovery](maintenance-recovery.md).
+
+Upstream: [Lucid](https://github.com/Sn3akyy1/lucid),
+[reviewed installer](https://github.com/Sn3akyy1/lucid/blob/d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00/install.sh).

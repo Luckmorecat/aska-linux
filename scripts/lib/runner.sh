@@ -9,10 +9,13 @@ usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
                   [--preset NAME]... [--user NAME]
+                  [--lucid-desktop]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
 
-Default: read-only plan, base preset, one sudo user named admin.
+Default: read-only plan, Hyprland/Waybar desktop, one sudo user named admin.
+--lucid-desktop selects Lucid instead of the Waybar desktop. Explicit presets
+remain opt-in; --preset base alone installs no desktop.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
 Optional presets include base automatically. SSH requires --preset ssh.
@@ -34,6 +37,7 @@ setup_main() {
   mode_set=false
   admin_user=admin
   user_selected=false
+  lucid_desktop=false
   key_file=
   public_key=
   ssh_source=
@@ -45,6 +49,7 @@ setup_main() {
     case $1 in
       --help|-h) usage; exit 0 ;;
       --list-presets) list_presets; exit 0 ;;
+      --lucid-desktop) lucid_desktop=true; shift ;;
       --plan|--apply|--confirm|--verify|--rollback)
         [[ $mode_set == false ]] || die 'Select exactly one operation'
         mode=${1#--}; mode_set=true; shift ;;
@@ -76,9 +81,19 @@ setup_main() {
     printf 'Previous managed configuration restored.\n'
     exit 0
   fi
-  ((${#requested_presets[@]})) || requested_presets=(base)
+  ((${#requested_presets[@]})) || requested_presets=(desktop-hyprland)
+  if [[ $lucid_desktop == true ]]; then
+    # A desktop selector also works alongside the existing desktop preset.
+    for preset in "${!requested_presets[@]}"; do
+      if [[ ${requested_presets[$preset]} == desktop-hyprland ]]; then
+        requested_presets[$preset]=lucid
+      fi
+    done
+    requested_presets+=(lucid)
+  fi
   for preset in "${requested_presets[@]}"; do load_preset "$preset"; done
   has_step admin || die 'Presets must include the base admin step'
+  modules_validate_selection
   modules_load_selected
   modules_run preflight options
   check_platform

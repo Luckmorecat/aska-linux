@@ -3,12 +3,6 @@ hyprland
 greetd
 greetd-tuigreet
 kitty
-fuzzel
-waybar
-mako
-hyprlock
-hypridle
-mate-polkit
 pipewire
 pipewire-audio
 pipewire-pulse
@@ -21,7 +15,6 @@ wl-clipboard
 grim
 polkit
 ttf-dejavu
-otf-font-awesome
 noto-fonts
 mesa
 xorg-xwayland

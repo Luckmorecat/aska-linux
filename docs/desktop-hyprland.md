@@ -5,6 +5,10 @@ depends on `base`, uses the chosen primary administrator, and creates no extra
 human accounts. No SSH key is needed. Remote access is a separate `ssh` preset;
 local password login does not enable password authentication over SSH.
 
+This is the default when no preset arguments are supplied. Use
+`--lucid-desktop` to choose the [Lucid desktop](desktop-lucid.md) instead;
+explicit `--preset base` still supports installation without a desktop.
+
 ## Install
 
 From the target's source checkout on tty2 (Ctrl+Alt+F2), select the desktop:
@@ -128,7 +132,9 @@ management. Existing custom polkit rules may change effective authorization.
 ## Configuration and additional users
 
 Root-owned starter files live under `/etc/aska/desktop`; their sources are in
-`config/desktop/`. On first Aska login, each regular user receives missing files
+`config/desktop/` (shared) and `config/waybar-desktop/` (Waybar tools).
+`hypr/aska-shell.lua` owns shell startup and the launcher/lock shortcuts.
+On first Aska login, each regular user receives missing files
 under `${XDG_CONFIG_HOME:-$HOME/.config}`. Copying runs as that user with a private
 umask. Existing files and symlinks are retained, and an existing
 `hypr/hyprland.conf` prevents a new Lua file from shadowing it.

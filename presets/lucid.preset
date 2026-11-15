@@ -1,0 +1,4 @@
+# Description: Hyprland with the pinned Lucid desktop shell (--lucid-desktop)
+requires hyprland-core
+packages presets/desktop-lucid.txt
+step lucid

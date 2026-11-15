@@ -75,6 +75,23 @@ the standalone saved rollback script.
 
 ## Feature ownership and dependencies
 
+The data-only `module_exclusive` registry declares capabilities with one allowed
+provider. `modules_validate_selection` checks the complete resolved selection
+before loading feature code or checking the platform. The `waybar` and `lucid`
+modules both provide `desktop-shell`, so they cannot compose. The separate
+`module_package_conflicts` registry lists packages rejected during read-only
+preflight and verification; shared backend dependencies are excluded. Package
+checks repeat after installation and under the state lock. The Lucid package
+also declares its competing tools in pacman `conflicts`. Aska does not uninstall
+packages to resolve a conflict.
+
+`desktop` owns shared login, browser, audio/portal starter files and graphical
+administrator identity. The selected shell owns its overlay, desktop selection
+marker and startup. All files/services are backed up before either configures
+the system; the shell starts greetd only after its overlay is ready. Lucid's
+special package build runs in `install`, before the access watchdog. Its private
+runtime is seeded as the logging-in user, preserving existing personal files.
+
 Admin owns the primary user's identity, password and sudo policy. All existing
 presets require `base`, so admin discovery/configuration precedes dependent
 features. The mandatory admin module rejects SSH options when SSH is unselected,

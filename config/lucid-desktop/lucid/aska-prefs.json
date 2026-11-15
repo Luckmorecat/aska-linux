@@ -1,0 +1,19 @@
+{
+  "barHeight": 28,
+  "barTopMargin": 10,
+  "barSideMargin": 12,
+  "barSpacing": 6,
+  "clock24h": true,
+  "workspacesStyle": "numbers",
+  "workspacesShown": 5,
+  "idleEnabled": true,
+  "idleAutostart": true,
+  "idleLock": true,
+  "idleLockAfter": 300,
+  "idleLockBeforeSleep": true,
+  "idleDim": false,
+  "idleScreenOff": false,
+  "idleSuspend": false,
+  "updateCheck": false,
+  "updateBeta": false
+}

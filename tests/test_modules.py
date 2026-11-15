@@ -40,6 +40,9 @@ declare -A preset_seen=() package_seen=() step_seen=()
         hooks = '\n'.join(f'module_desktop_{phase}() {{ echo desktop-{phase}; }}'
                           for phase in ['plan', 'preflight', 'install', 'backup', 'configure', 'verify'])
         (self.root / 'scripts/modules/desktop.sh').write_text(hooks + '\n' + desktop)
+        hooks = '\n'.join(f'module_waybar_{phase}() {{ :; }}'
+                          for phase in ['plan', 'preflight', 'backup', 'configure', 'verify'])
+        (self.root / 'scripts/modules/waybar.sh').write_text(hooks)
 
     def test_selection_is_data_only_then_each_phase_runs_once_in_dependency_order(self):
         self.write_modules('echo desktop-loaded')
@@ -168,6 +171,10 @@ module_desktop_backup() { record backup-desktop; }
 module_desktop_configure() { record configure-desktop; }
 module_desktop_verify() { record verify-desktop; }
 ''')
+            # This test isolates the runner's phase ordering from shell IO.
+            with (root / 'scripts/modules/waybar.sh').open('a') as script:
+                for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
+                    script.write(f'\nmodule_waybar_{phase}() {{ :; }}\n')
             with (root / 'scripts/lib/transaction.sh').open('a') as script:
                 script.write(r'''
 save_file() { record "backup-$1"; }

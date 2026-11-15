@@ -8,17 +8,11 @@ hl.config({
     misc = { disable_hyprland_logo = true, force_default_wallpaper = 0 },
 })
 
-hl.on("hyprland.start", function()
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("mako")
-    hl.exec_cmd("hypridle")
-    hl.exec_cmd("systemctl --user daemon-reload && systemctl --user start aska-polkit-agent.service")
-end)
+local config_dir = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+dofile(config_dir .. "/hypr/aska-shell.lua")
 
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("kitty"))
-hl.bind("SUPER + D", hl.dsp.exec_cmd("fuzzel"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
-hl.bind("SUPER + L", hl.dsp.exec_cmd("hyprlock"))
 hl.bind("SUPER + SHIFT + E", hl.dsp.exit())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen())
 hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }))

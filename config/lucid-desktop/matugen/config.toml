@@ -1,0 +1,6 @@
+# Generate Lucid's palette; other applications keep their existing appearance.
+[config]
+
+[templates.quickshell]
+input_path = '~/.config/matugen/templates/quickshell-colors.json'
+output_path = '~/.cache/quickshell/matugen.json'

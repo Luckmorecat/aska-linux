@@ -7,6 +7,8 @@ declare -A module_files=(
   [firewall]=firewall.sh
   [guest-agent]=guest-agent.sh
   [desktop]=desktop.sh
+  [waybar]=waybar.sh
+  [lucid]=lucid.sh
   [hardware-amd]=hardware-amd.sh
   [hardware-nvidia]=hardware-nvidia.sh
 )
@@ -16,12 +18,46 @@ declare -A module_phases=(
   [firewall]='plan preflight backup configure verify'
   [guest-agent]='plan preflight configure verify'
   [desktop]='plan preflight install backup configure verify'
+  [waybar]='plan preflight backup configure verify'
+  [lucid]='plan preflight install backup configure verify'
   [hardware-amd]='plan'
   [hardware-nvidia]='plan preflight'
 )
 # Files this feature retains on confirmation, including older pending backups.
 declare -A module_state_files=([firewall]='ssh-source')
 declare -A module_loaded=() module_file_loaded=()
+# Exactly one provider may own an exclusive capability in a selection.
+declare -A module_exclusive=([waybar]=desktop-shell [lucid]=desktop-shell)
+# Runtime backends (polkitd, hypridle, PipeWire, portals) are shared dependencies.
+declare -A module_package_conflicts=(
+  [waybar]='aska-lucid dunst swaync swayidle'
+  [lucid]='waybar mako dunst swaync fuzzel mate-polkit hyprlock swayidle'
+)
+
+modules_validate_selection() {
+  local module capability previous
+  local -A providers=()
+  for module in "${steps[@]}"; do
+    for capability in ${module_exclusive[$module]:-}; do
+      previous=${providers[$capability]:-}
+      [[ -z $previous || $previous == "$module" ]] || die "Conflicting modules: $previous and $module both provide $capability; select one desktop"
+      providers[$capability]=$module
+    done
+  done
+  if has_step desktop; then
+    [[ ${providers[desktop-shell]+selected} ]] || die 'Hyprland requires a desktop shell; select desktop-hyprland or --lucid-desktop'
+  fi
+}
+
+modules_check_package_conflicts() {
+  local module=$1 package
+  for package in ${module_package_conflicts[$module]:-}; do
+    [[ ! ${package_seen[$package]+selected} ]] || die "$module conflicts with selected package $package"
+    if pacman -Q "$package" >/dev/null 2>&1; then
+      die "$module conflicts with installed package $package; use a fresh installation or review a manual desktop migration first (Aska does not remove conflicting packages)"
+    fi
+  done
+}
 
 module_known() {
   [[ $1 =~ ^[a-z][a-z0-9-]*$ && ${module_files[$1]+registered} ]]

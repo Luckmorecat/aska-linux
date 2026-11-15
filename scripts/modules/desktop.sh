@@ -125,8 +125,64 @@ module_desktop_configure() {
   chown root:root /etc/polkit-1/rules.d/40-aska-admin.rules
   chmod 0644 /etc/polkit-1/rules.d/40-aska-admin.rules
   systemctl set-default graphical.target
-  # enable --now does not restart an already running desktop on reapply.
+  # The selected shell starts login after its own starter files are in place.
+}
+
+# Both shell modules use the same file lifecycle; their selections remain
+# exclusive and each owns its own overlay and package checks.
+module_desktop_shell_files() {
+  local shell=$1 file
+  printf '%s\n' etc/aska/desktop-shell
+  [[ $shell != lucid ]] || printf '%s\n' usr/local/bin/aska-lucid \
+    etc/modules-load.d/aska-lucid.conf etc/systemd/system/greetd.service.d/50-aska-lucid.conf
+  while IFS= read -r -d '' file; do
+    printf 'etc/aska/desktop/%s\n' "${file#"$project_dir/config/$shell-desktop/"}"
+  done < <(find "$project_dir/config/$shell-desktop" -type f -print0 | sort -z)
+}
+
+module_desktop_shell_preflight() {
+  local shell=$1 file parent
+  modules_check_package_conflicts "$shell"
+  if [[ -f /etc/aska/desktop-shell ]]; then
+    [[ $(cat /etc/aska/desktop-shell) == "$shell" ]] || die 'A different Aska desktop is configured; automatic desktop migration is not supported'
+  fi
+  while IFS= read -r file; do
+    parent=/$file
+    while [[ $parent != / ]]; do
+      [[ ! -L $parent ]] || die "Refusing symlinked desktop path: $parent"
+      parent=$(dirname "$parent")
+    done
+    [[ ! -e /$file || -f /$file ]] || die "Expected regular desktop file: /$file"
+  done < <(module_desktop_shell_files "$shell")
+}
+
+module_desktop_shell_backup() {
+  local file
+  while IFS= read -r file; do save_file "$file"; done < <(module_desktop_shell_files "$1")
+}
+
+module_desktop_shell_configure() {
+  local shell=$1 file relative
+  while IFS= read -r -d '' file; do
+    relative=${file#"$project_dir/config/$shell-desktop/"}
+    install -D -m 0644 "$file" "/etc/aska/desktop/$relative"
+  done < <(find "$project_dir/config/$shell-desktop" -type f -print0)
+  printf '%s\n' "$shell" > /etc/aska/desktop-shell
+  chown root:root /etc/aska/desktop-shell
+  chmod 0644 /etc/aska/desktop-shell
+  # enable --now does not restart an existing session on reapply.
   systemctl enable --now greetd.service
+}
+
+module_desktop_shell_verify() {
+  local shell=$1 file relative
+  modules_check_package_conflicts "$shell"
+  [[ ! -L /etc/aska/desktop-shell && $(stat -c '%u:%a' /etc/aska/desktop-shell) == 0:644 && $(cat /etc/aska/desktop-shell) == "$shell" ]] || die 'Desktop selection differs'
+  while IFS= read -r -d '' file; do
+    relative=${file#"$project_dir/config/$shell-desktop/"}
+    [[ ! -L /etc/aska/desktop/$relative && $(stat -c '%u:%a' "/etc/aska/desktop/$relative") == 0:644 ]] || die "Desktop file permissions differ: $relative"
+    cmp -s "$file" "/etc/aska/desktop/$relative" || die "Desktop starter file differs: $relative"
+  done < <(find "$project_dir/config/$shell-desktop" -type f -print0)
 }
 
 module_desktop_verify() {

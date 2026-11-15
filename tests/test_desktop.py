@@ -1,6 +1,7 @@
 """Desktop onboarding must preserve users' files and recover login failures."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -21,10 +22,14 @@ class DesktopSeedTests(unittest.TestCase):
         launcher.chmod(0o755)
         source = (PROJECT / 'scripts/session/aska-hyprland').read_text()
         source = source.replace('defaults=/etc/aska/desktop', 'defaults="$TEST_DEFAULTS"')
+        source = source.replace('/etc/aska/desktop-shell', str(self.root / 'desktop-shell'))
         self.script = self.root / 'session'
         self.script.write_text(source)
+        defaults = self.root / 'defaults'
+        shutil.copytree(PROJECT / 'config/desktop', defaults)
+        shutil.copytree(PROJECT / 'config/waybar-desktop', defaults, dirs_exist_ok=True)
         self.env = {**os.environ, 'HOME': str(self.root), 'XDG_CONFIG_HOME': str(self.config),
-                    'TEST_DEFAULTS': str(PROJECT / 'config/desktop'),
+                    'TEST_DEFAULTS': str(defaults),
                     'PATH': str(self.bin) + ':' + os.environ['PATH']}
 
     def run_session(self):

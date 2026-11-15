@@ -1,0 +1,11 @@
+[Unit]
+Description=Aska Lucid desktop shell
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=/usr/local/bin/aska-lucid
+Restart=on-failure
+RestartSec=2
+Slice=session.slice

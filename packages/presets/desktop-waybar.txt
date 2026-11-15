@@ -1,0 +1,7 @@
+waybar
+mako
+fuzzel
+hyprlock
+hypridle
+mate-polkit
+otf-font-awesome
