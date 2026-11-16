@@ -98,7 +98,7 @@ checks repeat after installation and under the state lock. The Lucid package
 also declares its competing tools in pacman `conflicts`. Aska does not uninstall
 packages to resolve a conflict.
 
-`desktop-core` composes base, the compositor-neutral `desktop` and `bluetooth`
+`desktop-core` composes base, the compositor-neutral `desktop`, `bluetooth` and `keyring`
 modules and `packages/presets/desktop-common.txt` (password login, terminal, audio,
 fonts and shared tools). `desktop` owns greetd, graphical administrator identity, boot/login
 recovery and `/usr/local/lib/aska/session.sh`. `bluetooth` selects BlueZ and
@@ -109,6 +109,15 @@ startup condition, and rejects a failed service even if that path is absent.
 Desktop shells own their Bluetooth interfaces; Lucid retains
 `bluez-obex` for file transfers. Compositor modules own their
 launcher, configuration, version requirements and portal backend packages/config.
+
+`keyring` selects GNOME Keyring and libsecret, manages optional greetd/password
+PAM hooks and global enablement of the packaged user socket, and installs
+`aska-keyring-check` for availability checks inside the logged-in user's session.
+Its backup captures PAM/helper files and previous global socket enablement;
+a saved recovery handler restores enablement without depending on the checkout.
+Personal keyrings and existing user services are not modified by setup or
+rollback. See [credential storage](keyring.md) for adoption and recovery limits.
+
 The selected shell owns its overlay, desktop selection
 marker and startup. All files/services are backed up before either configures
 the system; the shell starts greetd only after its overlay is ready. Lucid's

@@ -85,9 +85,10 @@ seconds. Suspend is not scheduled automatically. These settings matter because
 [polkit](https://docs.noctalia.dev/noctalia/v5.5.0/configuration/shell/) and
 [idle behaviors](https://docs.noctalia.dev/noctalia/v5.5.0/services/idle/) default
 to disabled upstream. Configure additional shell features through Noctalia.
-No Secret Service provider is provisioned: the shell works without one, while
-encrypted clipboard/notification history and calendar storage remain
-session-only until a provider is configured and unlocked. See upstream
+The shared desktop core provides [GNOME Keyring](keyring.md), unlocked through
+password login, for Noctalia's encrypted persistent storage and calendar
+credentials. An existing profile's default collection must also be unlocked;
+run `aska-keyring-check` in the session. See upstream
 [Secret Service requirements](https://docs.noctalia.dev/noctalia/v5.5.0/configuration/secret-service/).
 
 System starter sources combine `config/niri-core/` with either

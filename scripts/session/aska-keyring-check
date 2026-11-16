@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Inspect availability only: never retrieve, print, create or unlock secrets.
+set -euo pipefail
+die() { printf 'Keyring: %s\n' "$*" >&2; exit 1; }
+(( EUID != 0 )) || die 'Run as the logged-in desktop user, without sudo.'
+[[ -n ${XDG_RUNTIME_DIR:-} && -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || die 'Run inside the desktop session.'
+bus=(busctl --user --auto-start=no --timeout=5)
+service=org.freedesktop.secrets
+owner=$("${bus[@]}" call org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus GetConnectionUnixProcessID s "$service") || die 'Secret Service is unavailable; log out and log in with your password.'
+[[ $owner =~ ^u\ ([0-9]+)$ ]] || die 'Cannot identify the Secret Service provider.'
+provider=$(readlink -f "/proc/${BASH_REMATCH[1]}/exe")
+[[ $provider == /usr/bin/gnome-keyring-daemon ]] || die 'Another Secret Service provider owns this session; review its configuration.'
+collection=$("${bus[@]}" call "$service" /org/freedesktop/secrets \
+  org.freedesktop.Secret.Service ReadAlias s default) || die 'Cannot read the default collection.'
+[[ $collection =~ ^o\ \"(/org/freedesktop/secrets/collection/[a-zA-Z0-9_/]+)\"$ ]] || die 'No default keyring; select one using a keyring manager.'
+path=${BASH_REMATCH[1]}
+locked=$("${bus[@]}" get-property "$service" "$path" org.freedesktop.Secret.Collection Locked) || die 'Cannot inspect the default keyring.'
+[[ $locked == 'b false' ]] || die 'The default keyring is locked; unlock it with its existing password.'
+printf 'GNOME Keyring is available; the default collection is unlocked. No secrets were read.\n'

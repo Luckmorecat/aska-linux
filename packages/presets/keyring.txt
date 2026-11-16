@@ -1,0 +1,3 @@
+# Shared encrypted credential storage and its client/diagnostic tool.
+gnome-keyring
+libsecret

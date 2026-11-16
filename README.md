@@ -37,6 +37,13 @@ their permissions explicitly. Existing users and their data are preserved.
 The optional `ssh` preset permits only the selected primary user. Desktop login
 uses normal local accounts without assuming a fixed username.
 
+All desktop profiles include [GNOME Keyring credential storage](docs/keyring.md),
+unlocked through password login, with support for normal password changes.
+Run `aska-keyring-check` inside the desktop to verify the default keyring is
+available and unlocked. Base-only installations do not select this support.
+See the [fresh-install keyring validation](vm/docs/keyring-validation.md) for
+Lucid and Niri/Noctalia login, password-change, persistence and rollback checks.
+
 ## Apply to an installed Arch system
 
 Use [the reusable bootstrap guide](docs/bootstrap.md) after installing and

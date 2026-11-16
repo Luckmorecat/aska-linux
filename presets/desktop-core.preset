@@ -1,6 +1,8 @@
-# Description: Shared password login, terminal, audio, Bluetooth and desktop support
+# Description: Shared password login, keyring, terminal, audio, Bluetooth and desktop support
 requires base
 packages presets/desktop-common.txt
 packages presets/bluetooth.txt
+packages presets/keyring.txt
 step desktop
 step bluetooth
+step keyring

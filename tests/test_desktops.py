@@ -53,12 +53,12 @@ check_platform() {
                 self.assertEqual(result.returncode, 0, result.stderr)
                 lines = dict(line.split('=', 1) for line in result.stdout.splitlines())
                 niri = chosen in {'niri', 'noctalia'}
-                expected = ['admin', 'desktop', 'bluetooth', 'niri-core' if niri else 'hyprland-core']
+                expected = ['admin', 'desktop', 'bluetooth', 'keyring', 'niri-core' if niri else 'hyprland-core']
                 if chosen in {'waybar', 'lucid'}:
                     expected.append('chrome')
                 self.assertEqual(lines['steps'].split(), expected + [chosen])
                 packages = set(lines['packages'].split())
-                self.assertTrue({'greetd', 'kitty', 'pipewire', 'wireplumber', 'polkit', 'bluez', 'bluez-utils'} <= packages)
+                self.assertTrue({'greetd', 'kitty', 'pipewire', 'wireplumber', 'polkit', 'bluez', 'bluez-utils', 'gnome-keyring', 'libsecret'} <= packages)
                 self.assertEqual('bluez-obex' in packages, chosen == 'lucid')
                 if niri:
                     self.assertNotIn('chrome', lines['steps'])
@@ -73,7 +73,7 @@ check_platform() {
             (self.root / f'scripts/modules/{name}.sh').write_text('exit 99\n')
         result = self.run_setup('--desktop', 'hyprland')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('steps=admin desktop bluetooth hyprland-core hyprland\n', result.stdout)
+        self.assertIn('steps=admin desktop bluetooth keyring hyprland-core hyprland\n', result.stdout)
 
     def test_explicit_base_still_supports_a_system_without_a_desktop(self):
         result = self.run_setup('--preset', 'base')
@@ -82,6 +82,8 @@ check_platform() {
         self.assertNotIn('hyprland', result.stdout)
         self.assertNotIn('bluetooth', result.stdout)
         self.assertNotIn('bluez', result.stdout)
+        self.assertNotIn('keyring', result.stdout)
+        self.assertNotIn('libsecret', result.stdout)
 
     def test_chrome_composes_with_base_and_each_desktop_once(self):
         for args in [('--preset', 'base'), ('--desktop', 'hyprland'),
@@ -110,7 +112,7 @@ check_platform() {
                                         '--preset', 'vm', '--desktop', chosen)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 selected = dict(line.split('=', 1) for line in result.stdout.splitlines())
-                expected = ['admin', 'firewall', 'desktop', 'bluetooth', 'hyprland-core']
+                expected = ['admin', 'firewall', 'desktop', 'bluetooth', 'keyring', 'hyprland-core']
                 if module != 'hyprland':
                     expected.append('chrome')
                 self.assertEqual(selected['steps'].split(), expected + [module, 'guest-agent'])
@@ -148,7 +150,7 @@ check_platform() {
             with self.subTest(args=args):
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('steps=admin desktop bluetooth hyprland-core chrome lucid\n', result.stdout)
+                self.assertIn('steps=admin desktop bluetooth keyring hyprland-core chrome lucid\n', result.stdout)
         self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
 
     def test_invalid_missing_and_repeated_desktop_arguments_are_rejected(self):

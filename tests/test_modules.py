@@ -45,6 +45,8 @@ declare -A preset_seen=() package_seen=() step_seen=()
         (self.root / 'scripts/modules/waybar.sh').write_text(hooks)
         (self.root / 'scripts/modules/bluetooth.sh').write_text(
             hooks.replace('module_waybar_', 'module_bluetooth_'))
+        (self.root / 'scripts/modules/keyring.sh').write_text(
+            hooks.replace('module_waybar_', 'module_keyring_'))
         (self.root / 'scripts/modules/hyprland-core.sh').write_text(
             hooks.replace('module_waybar_', 'module_hyprland_core_'))
         hooks = '\n'.join(f'module_chrome_{phase}() {{ :; }}'
@@ -182,6 +184,9 @@ module_desktop_verify() { record verify-desktop; }
             with (root / 'scripts/modules/bluetooth.sh').open('a') as script:
                 for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
                     script.write(f'\nmodule_bluetooth_{phase}() {{ :; }}\n')
+            with (root / 'scripts/modules/keyring.sh').open('a') as script:
+                for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
+                    script.write(f'\nmodule_keyring_{phase}() {{ :; }}\n')
             with (root / 'scripts/modules/hyprland-core.sh').open('a') as script:
                 for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
                     script.write(f'\nmodule_hyprland_core_{phase}() {{ :; }}\n')

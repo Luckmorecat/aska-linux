@@ -8,6 +8,11 @@ complete Niri alternatives. It does not require the playground VM's hostname, di
 layout, or installation markers.
 Physical machines are the target; the VM is a testing playground.
 
+Every complete desktop includes [shared GNOME Keyring support](keyring.md).
+Password login unlocks the Login keyring, and normal user password changes
+update its password. After setup, run `aska-keyring-check` as the logged-in
+desktop user; root verification checks system configuration only.
+
 ## Starting point
 
 Install Arch first, including your chosen disk layout, bootloader, kernel,

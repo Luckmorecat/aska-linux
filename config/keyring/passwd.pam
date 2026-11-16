@@ -1,0 +1,6 @@
+#%PAM-1.0
+# Managed by Aska: update the login keyring after a normal password change.
+auth       include      system-auth
+account    include      system-auth
+password   include      system-auth
+password   optional     pam_gnome_keyring.so use_authtok
