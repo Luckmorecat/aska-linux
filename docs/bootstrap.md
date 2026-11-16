@@ -31,9 +31,14 @@ key for the future administrator, for example at
 `/root/alex.pub`. Keep its private key on the client. Supported inputs are one
 plain Ed25519, RSA, or ECDSA public key, without authorized_keys options.
 
-Use `--user NAME` consistently to choose your primary regular account, which
-receives password-protected sudo. The default name is `admin`; a separate
-maintenance account is not required. `--admin` remains a compatibility alias.
+Your primary regular account receives password-protected sudo. By default,
+setup uses `SUDO_USER` when nonempty, otherwise the current account from
+`id -un`, so running through `sudo` selects the original caller. Use
+`--user NAME` consistently to choose another account. Direct root sessions
+must supply a regular account with `--user NAME`. A separate maintenance
+account is not required. `--admin` remains a compatibility alias.
+For an existing setup, keep selecting the previously confirmed account; the
+new default does not migrate it to whichever user runs the command.
 The runner creates or reuses only this one user and does not manage additional
 users, their groups, or their sudo grants. Existing accounts must have
 `/home/NAME` and a login shell. Existing authorized keys are retained; a supplied key is added once.

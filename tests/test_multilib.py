@@ -80,7 +80,7 @@ pacman() {
                     for mode in ['--plan', '--apply']:
                         with self.subTest(repositories=repositories, preset=preset, mode=mode):
                             result = subprocess.run(
-                                ['bash', str(root / 'setup.sh'), '--preset', preset, mode],
+                                ['bash', str(root / 'setup.sh'), '--user', 'alex', '--preset', preset, mode],
                                 text=True, capture_output=True,
                             )
                             if available or preset == 'base':

@@ -68,7 +68,8 @@ verification above describes the earlier SSH-enabled playground.
    The script refuses to proceed outside the Arch live KVM environment, without
    UEFI, with a mounted target, or if `/dev/vda` is not a blank 80 GiB disk.
 3. Run `vm/install/install-base.sh --preset vm --user alex`. Choose your
-   desired primary username (`admin` remains the default if omitted). It checks
+   desired primary username. The default is the sudo caller or current user;
+   the live ISO's root session must specify a regular account explicitly. It checks
    the mounted root and EFI partition against the guest partition UUIDs, uses
    `pacstrap -K` with
    `packages/arch-base.txt` plus `packages/presets/vm.txt`, and generates

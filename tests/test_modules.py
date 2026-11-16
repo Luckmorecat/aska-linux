@@ -203,7 +203,7 @@ arm_rollback() { record watchdog; }
 ''')
             (root / 'scripts/install-google-chrome.sh').write_text(
                 '#!/bin/bash\nprintf "chrome-install\\n" >> "${0%/scripts/*}/trace"\n')
-            result = subprocess.run(['bash', str(root / 'setup.sh'), '--apply',
+            result = subprocess.run(['bash', str(root / 'setup.sh'), '--user', 'admin', '--apply',
                                      '--preset', 'desktop-hyprland'], text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             trace = (root / 'trace').read_text().splitlines()

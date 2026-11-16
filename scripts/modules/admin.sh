@@ -10,7 +10,7 @@ module_admin_plan() {
 module_admin_preflight() {
   case $1 in
     options)
-      [[ $admin_user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $admin_user != root ]] || die 'Choose a regular administrator name'
+      [[ $admin_user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $admin_user != root ]] || die 'Choose a regular primary user with --user NAME (root is not allowed)'
       # Admin is mandatory, so it can reject SSH options when SSH is unselected
       # without loading or inspecting the unselected SSH feature.
       if ! has_step ssh; then

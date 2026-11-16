@@ -16,8 +16,8 @@ or old installation marker is required by the reusable runner.
 - `packages/arch-base.txt` contains the common bootable packages.
 - `packages/presets/vm.txt` adds `qemu-guest-agent` for QEMU/KVM integration.
   During a fresh VM installation, select it with
-  `vm/install/install-base.sh --preset vm`. Without that option, the common
-  base does not install the guest agent. The existing VM retains its agent.
+  `vm/install/install-base.sh --preset vm --user alex`. Without the VM preset,
+  the common base does not install the guest agent. The existing VM retains its agent.
 - `packages/security.txt` contains `ufw`. Installing a firewall package is not
   sufficient: its rules and boot service are configured by `setup.sh --preset security`.
 
@@ -104,8 +104,8 @@ The earlier confirmed VM firewall is adopted only when its known single SSH
 source rule matches; other existing firewall policies require review.
 
 The SSH configuration allows only the primary user selected with `--user NAME`
-(default `admin`). Authentication requires a public key and root login remains
-disabled. Extra users are managed manually outside this bootstrap. Account
+(defaulting to the sudo caller or current user). Authentication requires a public
+key and root login remains disabled. Extra users are managed manually outside this bootstrap. Account
 passwords and private keys are never included in the scripts. Per-user secret stores, graphical locking, disk
 encryption, boot security, and broader recovery are later milestones.
 

@@ -4,7 +4,7 @@ set -euo pipefail
 manifest=arch-base.txt
 preset=
 ssh_key=
-primary_user=admin
+primary_user=
 user_selected=false
 while (($#)); do
   case $1 in
@@ -17,11 +17,17 @@ while (($#)); do
     --user)
       [[ $# -ge 2 && $user_selected == false ]] || { echo 'Expected --user NAME once' >&2; exit 2; }
       primary_user=$2; user_selected=true; shift 2 ;;
-    --help|-h) echo 'Usage: install-base.sh [--preset vm] [--user NAME] [--ssh-key PUBLIC_KEY]'; exit 0 ;;
+    --help|-h)
+      echo 'Usage: install-base.sh [--preset vm] [--user NAME] [--ssh-key PUBLIC_KEY]'
+      echo 'User defaults to the sudo caller or current user; root must supply --user NAME.'
+      exit 0 ;;
     *) echo 'Usage: install-base.sh [--preset vm] [--user NAME] [--ssh-key PUBLIC_KEY]' >&2; exit 2 ;;
   esac
 done
-[[ $primary_user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $primary_user != root ]] || { echo 'Choose a regular primary user name' >&2; exit 2; }
+if [[ $user_selected == false ]]; then
+  primary_user=${SUDO_USER:-$(id -un)}
+fi
+[[ $primary_user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $primary_user != root ]] || { echo 'Choose a regular primary user with --user NAME (root is not allowed)' >&2; exit 2; }
 [[ $EUID -eq 0 && -d /run/archiso && -f /etc/arch-release ]]
 [[ $(systemd-detect-virt) == kvm ]]
 [[ $(findmnt -nro UUID --mountpoint /mnt) == "$(blkid -s UUID -o value /dev/vda2)" ]]

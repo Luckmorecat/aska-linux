@@ -133,7 +133,7 @@ class ChromeDefaultsTests(unittest.TestCase):
                     'PATH': str(self.bin) + ':' + os.environ['PATH']}
 
     def test_independent_plan_and_defaults_lifecycle_preserve_personal_choices(self):
-        result = subprocess.run(['bash', str(self.root / 'setup.sh'), '--preset', 'chrome', '--plan'],
+        result = subprocess.run(['bash', str(self.root / 'setup.sh'), '--user', 'alex', '--preset', 'chrome', '--plan'],
                                 env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.system / 'etc/xdg/mimeapps.list').exists())

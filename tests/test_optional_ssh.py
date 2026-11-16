@@ -120,7 +120,7 @@ printf '%s\\n' "${packages[*]}" "${steps[*]}"
 
     def test_ssh_options_cannot_silently_enable_remote_access(self):
         for args in [['--ssh-key', '/unused.pub'], ['--ssh-from', '192.0.2.1']]:
-            result = subprocess.run(['bash', str(PROJECT / 'setup.sh'), *args], capture_output=True, text=True)
+            result = subprocess.run(['bash', str(PROJECT / 'setup.sh'), '--user', 'alex', *args], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('SSH options require --preset ssh', result.stderr)
 

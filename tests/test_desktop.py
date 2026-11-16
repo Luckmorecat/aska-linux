@@ -226,7 +226,7 @@ class DesktopSourceTests(unittest.TestCase):
                     (root / asset).unlink()
                 env = {**os.environ, 'TEST_TRACE': str(trace),
                        'PATH': str(commands) + ':' + os.environ['PATH']}
-                cli = subprocess.run(['bash', str(root / 'setup.sh'), '--apply', '--desktop', desktop],
+                cli = subprocess.run(['bash', str(root / 'setup.sh'), '--user', 'alex', '--apply', '--desktop', desktop],
                                      env=env, text=True, capture_output=True)
                 self.assertNotEqual(cli.returncode, 0)
                 self.assertIn('configuration source', cli.stderr)

@@ -1,5 +1,6 @@
 """Nonprivileged contract tests for the data-only preset resolver and CLI."""
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
@@ -98,7 +99,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         self.assertIn("ufw", result.stdout)
         self.assertIn("qemu-guest-agent", result.stdout)
 
-    def test_primary_user_option_and_legacy_alias(self):
+    def test_primary_user_defaults_overrides_and_legacy_alias(self):
         # Stop at the platform boundary: exercise the real parser/resolver,
         # but never inspect or modify this host's users or system settings.
         shutil.copytree(PROJECT / "scripts", self.root / "scripts")
@@ -107,12 +108,57 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         shutil.copy(PROJECT / "setup.sh", self.root / "setup.sh")
         with (self.root / "scripts/lib/bootstrap.sh").open("a") as script:
             script.write('\ncheck_platform() { printf "selected=%s\\n" "$admin_user"; exit 0; }\n')
-        for args, expected in [([], "admin"), (["--user", "alex"], "alex"),
-                               (["--admin", "alex"], "alex"), (["--user", "gamer"], "gamer")]:
-            with self.subTest(args=args):
-                result = subprocess.run(["bash", str(self.root / "setup.sh"), *args], text=True, capture_output=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), "selected=" + expected)
+        # Exercise the installer's real parser only, stopping before live-ISO
+        # checks and all installation commands.
+        installer = (PROJECT / "vm/install/install-base.sh").read_text()
+        parser, boundary, _ = installer.partition('[[ $EUID -eq 0')
+        self.assertTrue(boundary)
+        (self.root / "install-base.sh").write_text(
+            parser + 'printf "selected=%s\\n" "$primary_user"\n')
+        commands = self.root / "bin"
+        commands.mkdir()
+        identity = commands / "id"
+        identity.write_text('#!/bin/bash\n[[ $* == -un ]] || exit 99\nprintf "%s\\n" "$TEST_CURRENT_USER"\n')
+        identity.chmod(0o755)
+        cases = [
+            ("alex", None, [], "alex"),
+            ("alex", "", [], "alex"),
+            ("root", "alex", [], "alex"),
+            ("root", "alex", ["--user", "gamer"], "gamer"),
+            ("root", None, ["--user", "alex"], "alex"),
+            ("root", "root", ["--user", "alex"], "alex"),
+            ("root", None, [], None),
+            ("root", "", [], None),
+            ("root", "root", [], None),
+            ("root", "a/b", [], None),
+            ("root", "alex", ["--user", "root"], None),
+        ]
+        for entrypoint in ["setup.sh", "install-base.sh"]:
+            selections = cases.copy()
+            modes = ["--plan", "--apply", "--confirm", "--verify"] if entrypoint == "setup.sh" else [None]
+            if entrypoint == "setup.sh":
+                selections.append(("root", "alex", ["--admin", "gamer"], "gamer"))
+            for current_user, sudo_user, args, expected in selections:
+                for mode in modes:
+                    with self.subTest(entrypoint=entrypoint, current_user=current_user,
+                                      sudo_user=sudo_user, args=args, mode=mode):
+                        environment = {**os.environ, "TEST_CURRENT_USER": current_user,
+                                       "USER": "misleading", "LOGNAME": "misleading",
+                                       "PATH": str(commands) + os.pathsep + os.environ["PATH"]}
+                        environment.pop("SUDO_USER", None)
+                        if sudo_user is not None:
+                            environment["SUDO_USER"] = sudo_user
+                        command = ["bash", str(self.root / entrypoint), *args]
+                        if mode:
+                            command.append(mode)
+                        result = subprocess.run(command, env=environment, text=True, capture_output=True)
+                        if expected is None:
+                            self.assertNotEqual(result.returncode, 0)
+                            self.assertIn("--user NAME", result.stderr)
+                            self.assertNotIn("selected=", result.stdout)
+                        else:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(result.stdout.strip(), "selected=" + expected)
 
     def test_desktop_resolves_base_and_deduplicates_with_other_presets(self):
         shutil.rmtree(self.root)
@@ -199,7 +245,7 @@ pacman() {{
                 for mode in ["--plan", "--apply"]:
                     with self.subTest(installed=installed, preset=preset, mode=mode):
                         result = subprocess.run(
-                            ["bash", str(self.root / "setup.sh"), "--preset", preset, mode],
+                            ["bash", str(self.root / "setup.sh"), "--user", "alex", "--preset", preset, mode],
                             capture_output=True, text=True,
                         )
                         if preset == "hardware-nvidia" and not installed:

@@ -27,7 +27,7 @@ check_platform() {
 ''')
 
     def run_setup(self, *args):
-        return subprocess.run(['bash', str(self.root / 'setup.sh'), *args],
+        return subprocess.run(['bash', str(self.root / 'setup.sh'), '--user', 'alex', *args],
                               text=True, capture_output=True)
 
     def test_each_desktop_selects_only_its_own_shell_and_packages(self):

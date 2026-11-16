@@ -20,11 +20,13 @@ Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
        ./setup.sh --plan [--json|--explain] [--check-installed] [selection options]
        ./setup.sh --catalog --json
 
-Default: read-only plan, registered default desktop, one sudo user named admin.
+Default: read-only plan, registered default desktop, current user (sudo caller).
 --desktop selects a registered desktop by name or alias. Explicit presets
 remain opt-in; --preset base alone installs no desktop.
 --preset accepts one or more names up to the next option and may be repeated.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
+Without either option, use SUDO_USER when nonempty, otherwise id -un.
+Direct root sessions must select a regular account with --user NAME.
 Additional users are created and managed manually, outside this bootstrap.
 Optional presets include base automatically. SSH requires --preset ssh.
 security + ssh requires --ssh-from; security alone opens no inbound ports.
@@ -49,7 +51,7 @@ setup_main() {
   local package version argument
   mode=plan
   mode_set=false
-  admin_user=admin
+  admin_user=
   user_selected=false
   desktop_choice=
   key_file=
@@ -131,6 +133,9 @@ setup_main() {
     systemctl stop aska-bootstrap-rollback.timer 2>/dev/null || true
     printf 'Previous managed configuration restored.\n'
     exit 0
+  fi
+  if [[ $user_selected == false ]]; then
+    admin_user=${SUDO_USER:-$(id -un)}
   fi
   resolve_presets "$desktop_choice"
   has_step admin || die 'Presets must include the base admin step'
