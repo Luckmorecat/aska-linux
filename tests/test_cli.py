@@ -105,12 +105,32 @@ class PackagedCLITests(unittest.TestCase):
                          'aska ' + (PROJECT / 'VERSION').read_text())
 
     def test_unknown_commands_and_alias_operation_conflicts_fail(self):
-        for args in [['update'], ['invalid'], ['--version', 'extra'],
+        for args in [['update', '--invalid'], ['invalid'], ['--version', 'extra'],
                      ['verify', '--apply'], ['setup', '--apply', '--verify']]:
             result = self.run_cli(*args)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn('Error:', result.stderr)
+            self.assertIn('error:', result.stderr.lower())
         self.assertIn('Usage: aska setup', self.run_cli('setup', '--help').stdout)
+
+    def test_update_plan_uses_packaged_resources_and_ignores_caller_python(self):
+        marker = self.root / 'python-loaded-caller-code'
+        for module in ['sitecustomize.py', 'json.py', 'subprocess.py', 'lucid_release.py']:
+            (self.cwd / module).write_text(f'open({str(marker)!r}, "w").write("bad")\n')
+        # An absolute interpreter and clean subprocess PATH must ignore both.
+        for command in ['python', 'pacman', 'vercmp']:
+            path = self.cwd / command
+            path.write_text(f'#!/bin/sh\ntouch "{marker}"\nexit 99\n')
+            path.chmod(0o755)
+        env = {**os.environ, 'PYTHONPATH': str(self.cwd), 'PATH': str(self.cwd),
+               'ASKA_ROOT': str(self.cwd), 'project_dir': str(self.cwd)}
+        result = self.run_cli('update', '--plan', '--json', env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan['cli_bundle'], (PROJECT / 'VERSION').read_text().strip())
+        self.assertIn('foreign_without_provider', plan)
+        self.assertFalse(marker.exists())
+        self.assertFalse(list(self.code.rglob('__pycache__')))
+        self.assertFalse((self.installed / 'var').exists())
 
     def test_missing_selected_install_inputs_stop_before_package_or_state_changes(self):
         runner = self.code / 'scripts/lib/runner.sh'

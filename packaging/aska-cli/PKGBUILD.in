@@ -2,11 +2,11 @@
 pkgname=aska-cli
 pkgver=@VERSION@
 pkgrel=@PKGREL@
-pkgdesc='Aska setup, selection reports, verification and configuration recovery'
+pkgdesc='Aska setup, verified updates and configuration recovery'
 arch=('x86_64')
 url='https://github.com/Luckmorecat/aska-linux'
 depends=('bash' 'coreutils' 'diffutils' 'findutils' 'gawk' 'grep' 'sed'
-         'util-linux' 'systemd' 'pacman' 'python' 'perl' 'shadow' 'glibc')
+         'curl' 'gnupg' 'libarchive' 'procps-ng' 'util-linux' 'systemd' 'pacman' 'python' 'perl' 'shadow' 'glibc')
 options=('!strip' '!debug')
 source=("aska-cli-$pkgver.tar.gz")
 sha256sums=('@SOURCE_SHA256@')

@@ -63,7 +63,14 @@ chown -R "$build_user:$build_user" "$build_dir/source"
 runuser -u "$build_user" -- env -i HOME="$build_dir/source" PATH=/usr/bin LC_ALL=C \
   bash -c 'cd -- "$1"; exec makepkg --cleanbuild --clean' bash "$build_dir/source"
 shopt -s nullglob
-artifacts=("$build_dir"/source/aska-lucid-*.pkg.tar.zst)
+# Honor makepkg's configured compression, including an uncompressed archive.
+# Detached signatures do not count as packages; verify package metadata below.
+artifacts=()
+for artifact in "$build_dir"/source/aska-lucid-*.pkg.tar "$build_dir"/source/aska-lucid-*.pkg.tar.*; do
+  [[ $artifact != *.sig ]] || continue
+  [[ -f $artifact && ! -L $artifact ]] || die 'Unsafe built Lucid artifact'
+  artifacts+=("$artifact")
+done
 ((${#artifacts[@]} == 1)) || die 'Expected exactly one Lucid package'
 [[ $(pacman -Qp -- "${artifacts[0]}") == "aska-lucid $target_version" ]] || die 'Unexpected Lucid package metadata'
 [[ $(bsdtar -xOf "${artifacts[0]}" .PKGINFO | sed -n 's/^arch = //p') == any ]] || die 'Unexpected Lucid package architecture'

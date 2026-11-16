@@ -1,4 +1,5 @@
 """Download Chrome through Google's signed APT metadata, without using AUR code."""
+import argparse
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -79,7 +80,7 @@ def stable_package(text):
 
 def verify_signature(directory):
     home = directory / 'gnupg'
-    home.mkdir(mode=0o700)
+    home.mkdir(mode=0o700, exist_ok=True)
     gpg = ['gpg', '--batch', '--no-options', '--homedir', str(home)]
     subprocess.run([*gpg, '--import', str(directory / 'google.pub')], check=True)
     # Export only the pinned primary and its certified subkeys. Other keys in
@@ -93,8 +94,23 @@ def verify_signature(directory):
                     str(directory / 'Release.gpg'), str(directory / 'Release')], check=True)
 
 
-def fetch_verified(directory):
-    directory = directory.resolve()
+def read_metadata(directory):
+    """Revalidate saved signed metadata; a JSON target alone is never authority."""
+    verify_signature(directory)
+    checksum, size = release_index((directory / 'Release').read_text())
+    verify_hash(directory / 'Packages', checksum, size)
+    package = stable_package((directory / 'Packages').read_text())
+    if not re.fullmatch(r'[0-9a-f]{64}', package['SHA256']) or not package['Size'].isdigit():
+        raise ValueError('Invalid Chrome payload digest/size')
+    return package
+
+
+def package_version(package):
+    # The recipe deliberately adds Aska's packaging revision to Google's pkgrel.
+    return package['Version'] + '.1'
+
+
+def fetch_metadata(directory):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     download('https://dl.google.com/linux/linux_signing_key.pub', directory / 'google.pub')
     for name in ['Release', 'Release.gpg']:
@@ -104,9 +120,18 @@ def fetch_verified(directory):
     download(BASE + 'dists/stable/' + INDEX, directory / 'Packages')
     verify_hash(directory / 'Packages', checksum, size)
     package = stable_package((directory / 'Packages').read_text())
-    download(BASE + package['Filename'], directory / 'chrome.deb')
-    verify_hash(directory / 'chrome.deb', package['SHA256'], package['Size'])
+    if not re.fullmatch(r'[0-9a-f]{64}', package['SHA256']) or not package['Size'].isdigit():
+        raise ValueError('Invalid Chrome payload digest/size')
+    return package
+
+
+def fetch_payload(directory, package):
+    payload = directory / 'chrome.deb'
+    if not payload.exists():
+        download(BASE + package['Filename'], payload)
+    verify_hash(payload, package['SHA256'], package['Size'])
     provenance = {'url': BASE + package['Filename'], 'version': package['Version'],
+                  'package_version': package_version(package),
                   'sha256': package['SHA256'], 'google_primary_fingerprint': FINGERPRINT,
                   'release_date': fields((directory / 'Release').read_text())['Date']}
     (directory / 'aska-source.json').write_text(json.dumps(provenance, indent=2) + '\n')
@@ -115,11 +140,36 @@ def fetch_verified(directory):
     recipe = template.read_text().replace('@VERSION@', version).replace('@REVISION@', revision)
     recipe = recipe.replace('@SHA256@', package['SHA256'])
     (directory / 'PKGBUILD').write_text(recipe)
-    print('Verified Google Chrome ' + package['Version'] + ' against Google’s signing key.')
+
+
+def fetch_verified(directory):
+    directory = directory.resolve()
+    package = fetch_metadata(directory)
+    fetch_payload(directory, package)
+    return package
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--metadata-only', action='store_true')
+    mode.add_argument('--payload', action='store_true', help='revalidate saved metadata and stage its payload')
+    mode.add_argument('--saved-metadata', action='store_true', help='revalidate saved metadata without payload')
+    args = parser.parse_args()
+    try:
+        directory = args.directory.resolve()
+        package = (read_metadata(directory) if args.payload or args.saved_metadata
+                   else fetch_metadata(directory))
+        if args.payload or not (args.metadata_only or args.saved_metadata):
+            fetch_payload(directory, package)
+        print(json.dumps(dict(package_version=package_version(package),
+                              upstream_version=package['Version'], size=int(package['Size']),
+                              sha256=package['SHA256'], url=BASE + package['Filename'],
+                              google_primary_fingerprint=FINGERPRINT), sort_keys=True))
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(1, 'Chrome verification failed: ' + str(error) + '\n')
 
 
 if __name__ == '__main__':
-    try:
-        fetch_verified(Path(sys.argv[1]))
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-        sys.exit('Chrome verification failed: ' + str(error))
+    main()

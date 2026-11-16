@@ -6,14 +6,17 @@ Usage: aska --help
        aska --version
        aska setup [setup options]
        aska verify [selection options]
+       aska update [--plan [--json]]
 
 setup   Preview by default; use --apply to install and configure.
 verify  Alias for setup --verify; repeat the installed selection and user.
+update  Update installed components; --plan is read-only, apply needs sudo and a terminal.
 
 Run aska setup --help for desktops, presets, reports and recovery options.
 Apply normally finishes after verification. Use --require-confirmation with
 --apply to opt into the 10-minute access-confirmation window.
-CLI package upgrades use pacman. A unified update command is not implemented.
+Aska CLI releases are installed manually from a trusted package artifact.
+Update uses the reviewed Lucid target shipped by that CLI bundle.
 USAGE
 }
 
@@ -31,6 +34,14 @@ aska_main() {
       else
         aska_usage
       fi
+      ;;
+    update)
+      [[ -f $project_dir/scripts/lib/update.sh && ! -L $project_dir/scripts/lib/update.sh ]] || {
+        printf 'Error: incomplete Aska bundle: scripts/lib/update.sh\n' >&2
+        return 1
+      }
+      source "$project_dir/scripts/lib/update.sh"
+      aska_update "$@"
       ;;
     setup|verify)
       for library in runner presets desktops modules diagnostics bootstrap transaction plan; do

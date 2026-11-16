@@ -2,6 +2,6 @@
 # Development entry point; the package supplies its own location-only launcher.
 set -euo pipefail
 export LC_ALL=C
-project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+project_dir=$(cd -- "$(/usr/bin/dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$project_dir/scripts/lib/cli.sh"
 aska_main "$@"

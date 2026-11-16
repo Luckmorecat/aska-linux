@@ -35,22 +35,33 @@ case $command in
   mktemp) /usr/bin/mktemp -d "$TEST_ROOT/build.XXXXXXXX" ;;
   python)
     [[ ${TEST_VERIFY_FAIL:-0} == 0 ]] || exit 18
-    target=${@: -1}
+    if [[ $2 == -c ]]; then printf '2.0.0.0-1.1\\n'; exit 0; fi
+    target=$3
     mkdir -p "$target"
-    touch "$target/chrome.deb" "$target/aska-source.json"
-    printf 'touch "%s/executed-as-root"\\n' "$TEST_ROOT" > "$target/PKGBUILD" ;;
+    if [[ ${@: -1} == --payload ]]; then
+      touch "$target/chrome.deb" "$target/aska-source.json"
+      printf 'touch "%s/executed-as-root"\\n' "$TEST_ROOT" > "$target/PKGBUILD"
+    fi
+    printf '{"package_version":"2.0.0.0-1.1"}\\n' ;;
   runuser)
     [[ $* == *'makepkg --cleanbuild --clean'* ]] || exit 98
     [[ ${TEST_BUILD_FAIL:-0} == 0 ]] || exit 17
-    touch "${@: -1}/google-chrome-1-1-x86_64.pkg.tar.zst" ;;
+    touch "${@: -1}/google-chrome-2.0.0.0-1.1-x86_64.pkg.tar.zst" ;;
   pacman)
-    if [[ $1 == -Qp ]]; then printf 'google-chrome 1-1\\n'; fi ;;
+    if [[ $1 == -U ]]; then touch "$TEST_ROOT/installed";
+    elif [[ $1 == -Qp ]]; then printf '%s\\n' "${TEST_PACKAGE:-google-chrome 2.0.0.0-1.1}";
+    elif [[ $1 == -Q ]]; then
+      [[ ${TEST_INSTALLED:-0} == 1 || -f $TEST_ROOT/installed ]] || exit 1
+      printf 'google-chrome 2.0.0.0-2\\n'
+    fi ;;
+  vercmp) printf '%s\\n' "${TEST_COMPARE:-1}" ;;
+  bsdtar) printf 'arch = %s\\n' "${TEST_ARCH:-x86_64}" ;;
   useradd|userdel|chown|pkill) : ;;
   *) exit 99 ;;
 esac
 ''')
         mock.chmod(0o755)
-        for command in ['mktemp', 'python', 'runuser', 'pacman', 'useradd', 'userdel', 'chown', 'pkill']:
+        for command in ['mktemp', 'python', 'runuser', 'pacman', 'useradd', 'userdel', 'chown', 'pkill', 'vercmp', 'bsdtar']:
             (self.bin / command).symlink_to(mock)
         self.env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH'],
                     'TEST_ROOT': str(self.root), 'TEST_PROJECT': str(PROJECT)}
@@ -84,6 +95,46 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('userdel aska-chrome-', trace)
         self.assertNotIn('pacman -U ', trace)
+
+    def test_current_or_newer_skips_payload_builder_and_install(self):
+        self.env['TEST_INSTALLED'] = '1'
+        for comparison in ['0', '1']:
+            self.env['TEST_COMPARE'] = comparison
+            result, trace = self.run_install()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('--payload', trace)
+            self.assertNotIn('useradd ', trace)
+            self.assertNotIn('pacman -U ', trace)
+
+    def test_built_wrong_version_or_architecture_cannot_install(self):
+        for key, value in [('TEST_PACKAGE', 'google-chrome 1.0.0.0-1.1'), ('TEST_ARCH', 'any')]:
+            with self.subTest(key=key):
+                self.env[key] = value
+                result, trace = self.run_install()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('pacman -U ', trace)
+                del self.env[key]
+
+    def test_configured_compression_and_signature_sidecar_keep_package_validation(self):
+        builder = self.bin / 'mock'
+        original = builder.read_text()
+        name = 'google-chrome-2.0.0.0-1.1-x86_64.pkg.tar.zst'
+        command = 'touch "${@: -1}/' + name + '"'
+        for suffix in ('.xz', '.gz', ''):
+            with self.subTest(suffix=suffix):
+                artifact = name.removesuffix('.zst') + suffix
+                builder.write_text(original.replace(command, 'touch "${@: -1}/' + artifact +
+                                                    '" "${@: -1}/' + artifact + '.sig"'))
+                (self.root / 'installed').unlink(missing_ok=True)
+                (self.root / 'trace').unlink(missing_ok=True)
+                result, trace = self.run_install()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('/' + artifact + '\n', trace)
+                self.assertNotIn(artifact + '.sig', trace)
+                self.assertIn('pacman -Qp -- ', trace)
+                self.assertIn('bsdtar -xOf ', trace)
+                self.assertIn('pacman -U -- ', trace)
+
 
 class ChromeDefaultsTests(unittest.TestCase):
     def setUp(self):
