@@ -18,6 +18,7 @@ FIXED_RUNTIME = (
     'VERSION', 'setup.sh', 'scripts/setup-security.sh',
     'scripts/install-google-chrome.sh', 'scripts/install-lucid.sh',
     'packages/google-chrome/PKGBUILD.in', 'packages/lucid/PKGBUILD',
+    'packages/lucid/release.json',
 )
 BUILD_FILES = ('aska', 'scripts/package-cli.py', 'packaging/aska-cli/aska',
                'packaging/aska-cli/PKGBUILD.in', 'docs/cli.md')

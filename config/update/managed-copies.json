@@ -1,0 +1,47 @@
+{
+  "files": {
+    "etc/aska/session-before-start": {
+      "baselines": [
+        "e72eb049a3c1dd94e4c5ca0f72be7b9ddfeffee50ca6275c5e05f97201a93a34"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-lucid-before-start"
+    },
+    "usr/local/bin/aska-hyprland": {
+      "baselines": [
+        "090b7313c050c8a52782f2d669779cd4019e82b7210445d26429cf5fc135062d"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-hyprland"
+    },
+    "usr/local/bin/aska-keyring-check": {
+      "baselines": [
+        "21c0edb1554f243af7a6647e7064426ff33d19af4942cf52b726bc20cd4d3926"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-keyring-check"
+    },
+    "usr/local/bin/aska-lucid": {
+      "baselines": [
+        "8d05af2f984c8190a45c6c876f09073ed8681df984d4a7ee9432e1376e8cbe13"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-lucid"
+    },
+    "usr/local/bin/aska-niri": {
+      "baselines": [
+        "ed63e5ba8d09f9a5c0ff23ef4e582d0ca5c392c7aa1c0966bccf02ba13bce380"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-niri"
+    },
+    "usr/local/lib/aska/session.sh": {
+      "baselines": [
+        "914e845eacec0fe8f8fecb36388f2827b27d84c1cabe5431e42e185af23b1dea"
+      ],
+      "mode": 493,
+      "source": "scripts/session/aska-session.sh"
+    }
+  },
+  "schema": 1
+}

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 module_lucid_plan() {
-  printf '  - Select Lucid v1.21 (pinned commit and SHA256); package it without running its installer.\n'
+  local version
+  version=$(python -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$project_dir/packages/lucid/release.json")
+  printf '  - Select Lucid v%s (pinned commit and SHA256); package it without running its installer.\n' "$version"
   printf '  - Let Lucid own the bar, notifications, launcher, lock and authentication agent.\n'
   printf '  - Keep greetd, audio and portal configuration; seed private Lucid files at first login.\n'
   printf '  - Start the shared BlueZ backend even without an adapter for Lucid device queries.\n'
@@ -10,6 +12,10 @@ module_lucid_plan() {
 module_lucid_sources() {
   module_config_require_source "$project_dir/scripts/install-lucid.sh"
   module_config_require_source "$project_dir/packages/lucid/PKGBUILD"
+  module_config_require_source "$project_dir/packages/lucid/release.json"
+  module_config_require_source "$project_dir/config/update/lucid-baselines.json"
+  module_config_require_source "$project_dir/scripts/lib/lucid_profile.py"
+  module_config_require_source "$project_dir/scripts/lib/lucid_release.py"
   module_config_require_source "$project_dir/scripts/session/aska-lucid"
   module_config_require_source "$project_dir/scripts/session/aska-lucid-before-start"
   module_config_require_source "$project_dir/config/systemd/greetd-lucid.conf"
@@ -27,7 +33,11 @@ module_lucid_retained_profile() {
   if [[ -e $config/quickshell || -e $config/hypr/hyprland.lua || -L $config/hypr/hyprland.lua || -e $config/hypr/hyprland.conf || -L $config/hypr/hyprland.conf ]]; then
     [[ -f $config/hypr/.aska-profile && ! -L $config/hypr/.aska-profile && $(cat "$config/hypr/.aska-profile") == lucid && -f $config/hypr/hyprland.lua && ! -L $config/hypr/hyprland.lua && ! -e $config/hypr/hyprland.conf && ! -L $config/hypr/hyprland.conf ]] || die 'Existing personal Hyprland configuration needs manual review before selecting Lucid'
     if [[ -e $config/quickshell ]]; then
-      [[ -d $config/quickshell && -f $config/quickshell/ASKA_COMMIT && ! -L $config/quickshell/ASKA_COMMIT && $(cat "$config/quickshell/ASKA_COMMIT") == d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00 ]] || die 'Existing Quickshell configuration needs manual review before selecting Lucid'
+      local uid
+      uid=$(id -u "$admin_user")
+      runuser -u "$admin_user" -- env -i HOME="$admin_home" PATH=/usr/bin LC_ALL=C \
+        python -I "$project_dir/scripts/lib/lucid_profile.py" inspect \
+        --home "$admin_home" --uid "$uid" >/dev/null || die 'Existing Quickshell configuration needs manual review before selecting Lucid'
     fi
   fi
 }
@@ -83,8 +93,12 @@ module_lucid_configure() {
 }
 module_lucid_verify() {
   module_desktop_shell_verify lucid
-  [[ $(pacman -Q aska-lucid) == 'aska-lucid 1.21-1' ]] || die 'The pinned Lucid package version differs'
-  [[ $(cat /usr/share/aska/lucid/ASKA_COMMIT) == d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00 ]] || die 'Lucid source revision differs'
+  local target version commit
+  target=$(python -I "$project_dir/scripts/lib/lucid_release.py" show)
+  version=$(python -I -c 'import json,sys; print(json.loads(sys.argv[1])["package_version"])' "$target")
+  commit=$(python -I -c 'import json,sys; print(json.loads(sys.argv[1])["commit"])' "$target")
+  [[ $(pacman -Q aska-lucid) == "aska-lucid $version" ]] || die 'The pinned Lucid package version differs'
+  [[ $(cat /usr/share/aska/lucid/ASKA_COMMIT) == "$commit" ]] || die 'Lucid source revision differs'
   cmp -s "$project_dir/scripts/session/aska-lucid" /usr/local/bin/aska-lucid || die 'Lucid launcher differs'
   [[ ! -L /usr/local/bin/aska-lucid && $(stat -c '%u:%a' /usr/local/bin/aska-lucid) == 0:755 ]] || die 'Lucid launcher permissions differ'
   cmp -s "$project_dir/scripts/session/aska-lucid-before-start" /etc/aska/session-before-start || die 'Lucid session hook differs'

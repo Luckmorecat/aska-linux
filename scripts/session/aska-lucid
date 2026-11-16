@@ -1,95 +1,30 @@
 #!/usr/bin/env bash
-# Seed only a new private Lucid profile. Existing personal files are retained.
+# The lifecycle implementation always runs as the regular desktop user.
 set -euo pipefail
 (( EUID != 0 )) || { printf 'Run Lucid as a regular desktop user.\n' >&2; exit 1; }
 umask 077
 source_dir=/usr/share/aska/lucid
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-# Upstream services currently resolve this path directly, independently of XDG.
 [[ $config == "$HOME/.config" ]] || { printf 'Lucid requires XDG_CONFIG_HOME=$HOME/.config.\n' >&2; exit 1; }
 shell_dir=$config/quickshell
-[[ -f $source_dir/ASKA_COMMIT ]] || { printf 'The Aska Lucid package is missing.\n' >&2; exit 1; }
-if [[ ! -e $shell_dir && ! -L $shell_dir ]]; then
-  mkdir -p "$config"
-  stage=$(mktemp -d "$config/.aska-lucid.XXXXXXXX")
-  trap 'rm -rf -- "$stage"' EXIT
-  cp -R "$source_dir/." "$stage/"
-  chmod -R u+rwX,go-rwx "$stage"
-  python - "$stage" "$config/lucid/aska-prefs.json" <<'PY'
-import json
-import sys
-from pathlib import Path
-root, overrides = map(Path, sys.argv[1:])
-seeds = {
-    'prefs.json': 'lucidprefs/prefs.json',
-    'blur.json': 'lucidbar/blur.json',
-    'clock_reminders.json': 'lucidbar/clock_reminders.json',
-    'mpris_shazam.json': 'lucidbar/mpris_shazam.json',
-    'usage.json': 'luciddocks/usage.json',
-    'wallpaper.json': 'luciddocks/wallpaper.json',
-    'moji-config.json': 'lucidmoji/config.json',
-    'moji-state.json': 'lucidmoji/state.json',
-    'keys-state.json': 'lucidkeys/state.json',
-    'widgets.json': 'lucidwidgets/widgets.json',
-}
-for source, target in seeds.items():
-    data = json.loads((root / 'defaults' / source).read_text())
-    if source == 'prefs.json':
-        data.update(json.loads(overrides.read_text()))
-    (root / target).write_text(json.dumps(data, indent=2) + '\n')
-# Pin only applications provided by this desktop, rather than the upstream
-# defaults for Steam, editors and other optional applications.
-pins = {'pinnedApps': [
-    {'appId': 'kitty', 'appKey': 'kitty', 'name': 'Terminal',
-     'command': 'kitty', 'iconName': 'kitty'},
-    {'appId': 'google-chrome', 'appKey': 'google-chrome', 'name': 'Chrome',
-     'command': 'google-chrome-stable', 'iconName': 'google-chrome'},
-]}
-(root / 'luciddocks/pinned.json').write_text(json.dumps(pins, indent=2) + '\n')
-PY
-  mv -T -- "$stage" "$shell_dir"
-  trap - EXIT
-elif [[ -L $shell_dir || ! -f $shell_dir/ASKA_COMMIT || -L $shell_dir/ASKA_COMMIT ]] || ! cmp -s "$source_dir/ASKA_COMMIT" "$shell_dir/ASKA_COMMIT"; then
-  printf 'Existing Quickshell profile needs manual review; refusing to replace it.\n' >&2
+lifecycle=/usr/lib/aska/scripts/lib/lucid_profile.py
+[[ -f $lifecycle ]] || lifecycle=/usr/lib/aska-lucid/scripts/lib/lucid_profile.py
+# Both installed layouts are package owned; never discover code from HOME/CWD.
+if ! result=$(python -I "$lifecycle" apply --home "$HOME" --uid "$EUID" --runtime "$source_dir" --seed); then
+  printf 'Lucid profile needs review; refusing to replace it.\n%s\n' "$result" >&2
   exit 1
 fi
-
-mkdir -p "$config/lucid/themes"
-for file in "$source_dir"/support/lucid/*.sh "$source_dir"/support/lucid/*.py; do
-  target=$config/lucid/${file##*/}
-  if [[ ! -e $target && ! -L $target ]]; then
-    cp -- "$file" "$target"
-    chmod u+x "$target"
-  fi
-done
-for theme in "$source_dir"/support/lucid/themes/*; do
-  [[ -e $config/lucid/themes/${theme##*/} ]] || cp -R -- "$theme" "$config/lucid/themes/"
-done
-
-mkdir -p "$config/hypr/scripts/wallpaper" "$config/matugen/templates" "$config/cava" "$HOME/.cache/quickshell"
-for mapping in \
-  'support/wallpaper/set-wallpaper.sh:hypr/scripts/wallpaper/set-wallpaper.sh' \
-  'support/matugen/templates/quickshell-colors.json:matugen/templates/quickshell-colors.json' \
-  'support/cava/quickshell.conf:cava/quickshell.conf' \
-  'support/lucid/wallpaper-outputs.conf:lucid/wallpaper-outputs.conf'; do
-  file=${mapping%%:*}
-  target=$config/${mapping#*:}
-  if [[ ! -e $target && ! -L $target ]]; then
-    cp -- "$source_dir/$file" "$target"
-    [[ $target != *.sh ]] || chmod u+x "$target"
-  fi
-done
-[[ -e $HOME/.cache/current_theme || -L $HOME/.cache/current_theme ]] || printf 'matugen\n' > "$HOME/.cache/current_theme"
-[[ -e $HOME/.cache/quickshell/matugen.json || -L $HOME/.cache/quickshell/matugen.json ]] || cp "$source_dir/support/lucid/themes/nord/quickshell.json" "$HOME/.cache/quickshell/matugen.json"
-
-# Register bundled apps without changing MIME defaults or portal ownership.
+state=$(python -I -c 'import json,sys; print(json.loads(sys.argv[1])["state"])' "$result")
+if [[ $state == deferred_package ]]; then
+  printf 'Lucid keeps the verified existing profile until the reviewed runtime package is installed; run sudo aska update.\n' >&2
+elif [[ $state == deferred_active ]]; then
+  printf 'Lucid profile activation deferred until all Lucid applications and the desktop are stopped.\n' >&2
+  # An old validated profile remains usable; next login retries activation.
+fi
+# Register bundled apps as the user; preserve existing launchers/MIME choices.
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 for app in lumen lens clock; do
-  case $app in
-    lumen) launcher=$shell_dir/lucidlumen/lumen ;;
-    lens) launcher=$shell_dir/lucidlens/lens ;;
-    clock) launcher=$shell_dir/lucidclock/clock ;;
-  esac
+  launcher=$shell_dir/lucid$app/$app
   if [[ -x $launcher && ! -e $apps/lucid.$app.desktop && ! -L $apps/lucid.$app.desktop ]]; then
     "$launcher" --install
   fi

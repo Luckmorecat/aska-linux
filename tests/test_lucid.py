@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from test_lucid_migration import fixture_bundle
+
 PROJECT = Path(__file__).resolve().parents[1]
 
 
@@ -22,7 +24,7 @@ class LucidSeedTests(unittest.TestCase):
                     self.config / 'lucid/aska-prefs.json')
         self.origin = self.root / 'runtime'
         self.origin.mkdir()
-        (self.origin / 'ASKA_COMMIT').write_text('pinned-revision\n')
+        (self.origin / 'ASKA_COMMIT').write_text('d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00\n')
         for directory in ['defaults', 'lucidprefs', 'lucidbar', 'luciddocks', 'lucidmoji',
                           'lucidkeys', 'lucidwidgets', 'support/lucid/themes/test',
                           'support/lucid/themes/nord', 'support/wallpaper',
@@ -38,7 +40,14 @@ class LucidSeedTests(unittest.TestCase):
                      'support/cava/quickshell.conf', 'support/lucid/wallpaper-outputs.conf',
                      'support/lucid/themes/nord/quickshell.json']:
             (self.origin / name).write_text('{}\n')
+        self.bundle = fixture_bundle(self.root, self.origin,
+                                     commit='d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00')
+        (self.bundle / 'scripts/lib').mkdir(parents=True)
+        for name in ['lucid_profile.py', 'lucid_release.py']:
+            shutil.copy(PROJECT / 'scripts/lib' / name, self.bundle / 'scripts/lib' / name)
         code = (PROJECT / 'scripts/session/aska-lucid').read_text()
+        code = code.replace('lifecycle=/usr/lib/aska/scripts/lib/lucid_profile.py',
+                            'lifecycle=' + str(self.bundle / 'scripts/lib/lucid_profile.py'))
         code = code.replace('source_dir=/usr/share/aska/lucid', 'source_dir="$TEST_SOURCE"')
         self.launcher = self.root / 'aska-lucid'
         self.launcher.write_text(code)
@@ -103,7 +112,10 @@ class LucidSeedTests(unittest.TestCase):
         personal.chmod(0o600)
         helper.symlink_to(personal)
         result = self.seed()
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(helper), result.stderr)
+        self.assertFalse((self.config / 'quickshell').exists())
+        self.assertNotEqual(self.seed().returncode, 0)
         self.assertTrue(helper.is_symlink())
         self.assertEqual(personal.stat().st_mode & 0o777, 0o600)
         self.assertEqual(personal.read_text(), '# personal wallpaper helper\n')
@@ -120,6 +132,10 @@ class LucidSeedTests(unittest.TestCase):
         # Redirect only system filesystem and command boundaries. Use the real
         # configure, backup, saved rollback, login seed and reapply preflight.
         (project / 'scripts/lib').mkdir()
+        for name in ['lucid_profile.py', 'lucid_release.py']:
+            shutil.copy(PROJECT / 'scripts/lib' / name, project / 'scripts/lib' / name)
+        shutil.copy(self.bundle / 'config/update/lucid-baselines.json', project / 'config/update/lucid-baselines.json')
+        shutil.copy(self.bundle / 'packages/lucid/release.json', project / 'packages/lucid/release.json')
         (project / 'scripts/lib/config-files.sh').write_text(
             (PROJECT / 'scripts/lib/config-files.sh').read_text().replace('/$file', '${TEST_SYSTEM}/$file'))
         for name in ['desktop', 'bluetooth', 'hyprland-core', 'lucid']:
@@ -150,6 +166,8 @@ class LucidSeedTests(unittest.TestCase):
             'chown': ':\n', 'logger': ':\n',
             'modprobe': 'printf "modprobe %s\\n" "$*" >> "$TEST_SERVICES"\n',
             'vercmp': 'echo 1\n',
+            'id': 'exec /usr/bin/id -u\n',
+            'runuser': 'shift 3; exec "$@"\n',
             'start-hyprland': 'test -f "$HOME/.config/hypr/hyprland.lua" && test -f "$HOME/.config/quickshell/lucidprefs/prefs.json" || exit 9\necho session-started\n',
         }.items():
             command = commands / name
