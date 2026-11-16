@@ -128,6 +128,35 @@ def _manager_process(process, name, command, manager):
         return False
 
 
+def _process_exited(process):
+    """Only a sole exited task or a vanished /proc entry proves irrelevance.
+
+    ENOENT resolving cwd can mean an unlinked or namespace-only directory of a
+    live process. A zombie leader can also have live sibling threads. Missing
+    or unreadable task evidence is uncertainty, not proof the process exited.
+    """
+    try:
+        state = (process / 'stat').read_text().rsplit(')', 1)[1].split()[0]
+        if state not in {'Z', 'X', 'x'}:
+            return False
+        tasks = list((process / 'task').iterdir())
+        if len(tasks) != 1 or tasks[0].name != process.name:
+            return False
+        # Prove the only task is still exited after enumerating siblings. More
+        # than one task is conservatively live; the leader alone cannot speak
+        # for the entire thread group after pthread_exit().
+        state = (tasks[0] / 'stat').read_text().rsplit(')', 1)[1].split()[0]
+        return state in {'Z', 'X', 'x'}
+    except (OSError, ValueError, IndexError):
+        try:
+            process.stat()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            pass
+        return False
+
+
 def active_processes(uid, home):
     """Defer for compositor, Quickshell, profile/support use or unknown access.
 
@@ -145,6 +174,8 @@ def active_processes(uid, home):
         try:
             if process.stat().st_uid != uid or int(process.name) == os.getpid():
                 continue
+            if _process_exited(process):
+                continue
             command = (process / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
             name = (process / 'comm').read_text().strip().lower()
             if (name in {'quickshell', 'qs', 'hyprland', 'start-hyprland'}
@@ -156,10 +187,9 @@ def active_processes(uid, home):
             cwd = (process / 'cwd').resolve(strict=True)
             if any(cwd.is_relative_to(root) for root in roots):
                 found.append({'pid': int(process.name), 'name': name})
-        except PermissionError:
-            found.append({'pid': int(process.name), 'name': 'uninspectable'})
         except (OSError, ValueError, IndexError):
-            continue
+            if not _process_exited(process):
+                found.append({'pid': int(process.name), 'name': 'uninspectable'})
     return found
 
 

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -413,6 +414,86 @@ class ProcessClassificationTests(unittest.TestCase):
     def test_missing_system_manager_authority_keeps_conservative_deferral(self):
         with patch('lucid_profile.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'systemctl')):
             self.assertEqual({row['pid'] for row in active_processes(os.getuid(), self.home)}, {200, 201})
+
+
+class ProcessLivenessTests(unittest.TestCase):
+    def test_zombie_leader_with_live_sibling_still_defers_affected_process(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            cwd = home / '.config/quickshell'
+            cwd.mkdir(parents=True)
+            child = subprocess.Popen([sys.executable, '-I', '-c', """
+import ctypes
+import threading
+import time
+libc = ctypes.CDLL(None)
+libc.prctl(15, b'quickshell', 0, 0, 0)
+def worker():
+    print('worker-ready', flush=True)
+    time.sleep(30)
+threading.Thread(target=worker).start()
+libc.pthread_exit(None)
+"""], cwd=cwd, stdout=subprocess.PIPE, text=True)
+            process = Path('/proc') / str(child.pid)
+            try:
+                self.assertEqual(child.stdout.readline().strip(), 'worker-ready')
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    state = (process / 'stat').read_text().rsplit(')', 1)[1].split()[0]
+                    if state == 'Z':
+                        break
+                    time.sleep(.01)
+                self.assertEqual(state, 'Z')
+                states = [(task / 'stat').read_text().rsplit(')', 1)[1].split()[0]
+                          for task in (process / 'task').iterdir()]
+                self.assertGreater(len(states), 1)
+                self.assertTrue(any(state not in {'Z', 'X', 'x'} for state in states))
+                self.assertIsNone(child.poll())
+                self.assertIn(dict(pid=child.pid, name='quickshell'),
+                              active_processes(os.getuid(), home))
+                self.assertIsNone(child.poll())
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                child.wait(timeout=5)
+                child.stdout.close()
+
+    def test_live_deleted_cwd_defers_but_zombie_and_reaped_child_do_not(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / 'home'
+            home.mkdir()
+            cwd = Path(temporary) / 'working'
+            cwd.mkdir()
+            child = subprocess.Popen(
+                [sys.executable, '-I', '-c',
+                 'import sys; print("ready", flush=True); sys.stdin.read()'],
+                cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            process = Path('/proc') / str(child.pid)
+            try:
+                self.assertEqual(child.stdout.readline().strip(), 'ready')
+                cwd.rmdir()
+                self.assertIsNone(child.poll())
+                with self.assertRaises(FileNotFoundError):
+                    (process / 'cwd').resolve(strict=True)
+                found = active_processes(os.getuid(), home)
+                self.assertIn(dict(pid=child.pid, name='uninspectable'), found)
+                self.assertIsNone(child.poll())
+                # WNOWAIT observes exit without reaping, so the kernel still
+                # exposes a genuine zombie entry during the classifier call.
+                child.stdin.close()
+                os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+                self.assertEqual((process / 'stat').read_text().rsplit(')', 1)[1].split()[0], 'Z')
+                self.assertNotIn(child.pid, [item['pid'] for item in active_processes(os.getuid(), home)])
+                child.wait(timeout=5)
+                self.assertFalse(process.exists())
+                self.assertNotIn(child.pid, [item['pid'] for item in active_processes(os.getuid(), home)])
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    child.wait(timeout=5)
+                if not child.stdin.closed:
+                    child.stdin.close()
+                child.stdout.close()
 
 
 if __name__ == '__main__':
