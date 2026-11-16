@@ -113,8 +113,11 @@ desktops_validate_selection() {
   local preset module capability selected=
   for preset in "${selected_presets[@]}"; do
     if [[ ${desktop_by_preset[$preset]+registered} ]]; then
-      [[ -z $selected ]] || die "Conflicting desktop selections: $selected and ${desktop_by_preset[$preset]}"
-      selected=${desktop_by_preset[$preset]}
+      if [[ -n $selected ]]; then
+        selection_diagnostic desktop_selection "Conflicting desktop selections: $selected and ${desktop_by_preset[$preset]}"
+      else
+        selected=${desktop_by_preset[$preset]}
+      fi
     fi
   done
   [[ -n $selected ]] || return 0
@@ -123,5 +126,5 @@ desktops_validate_selection() {
       if [[ $capability == desktop-shell ]]; then return 0; fi
     done
   done
-  die 'A registered desktop must select a module providing desktop-shell'
+  selection_diagnostic missing_capability 'A registered desktop must select a module providing desktop-shell' '' '' '' desktop-shell
 }

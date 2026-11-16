@@ -3,8 +3,12 @@
 source "$project_dir/scripts/lib/presets.sh"
 source "$project_dir/scripts/lib/bootstrap.sh"
 source "$project_dir/scripts/lib/transaction.sh"
+source "$project_dir/scripts/lib/plan.sh"
 
-die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+die() {
+  if [[ ${plan_active:-false} == true ]]; then plan_fail "$@"; fi
+  printf 'Error: %s\n' "$*" >&2; exit 1
+}
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
@@ -13,6 +17,8 @@ Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
        ./setup.sh --list-desktops
+       ./setup.sh --plan [--json|--explain] [--check-installed] [selection options]
+       ./setup.sh --catalog --json
 
 Default: read-only plan, registered default desktop, one sudo user named admin.
 --desktop selects a registered desktop by name or alias. Explicit presets
@@ -27,6 +33,10 @@ After apply: test a NEW local password login (or SSH when selected) and sudo,
 then repeat the same preset,
 admin and SSH-source arguments with --confirm within 10 minutes, before reboot.
 No passwords are accepted as command-line options or saved by the runner.
+--json and --explain report selection data without loading feature modules or
+running host/account preflight. --check-installed additionally reads pacman -Q.
+--catalog --json exports the registered preset/module/package definitions.
+These reports do not resolve versions or prove the target is ready for apply.
 USAGE
   printf '\nDesktops:\n'
   list_desktops
@@ -35,7 +45,7 @@ USAGE
 }
 
 setup_main() {
-  local package version
+  local package version argument
   mode=plan
   mode_set=false
   admin_user=admin
@@ -48,11 +58,30 @@ setup_main() {
   transaction=
   declare -ga requested_presets=() selected_presets=() packages=() steps=()
   declare -gA preset_seen=() package_seen=() step_seen=()
+  declare -ga plan_requested=()
+  declare -gA plan_installed_versions=()
+  plan_active=false
+  plan_output=text
+  plan_catalog=false
+  plan_check_host=false
+  plan_selection_check=not_checked
+  plan_installed_check=not_checked
+  plan_scope=selection
+  # Know the output format before parsing errors, regardless of flag order.
+  for argument in "$@"; do
+    case $argument in
+      --json) plan_active=true; plan_output=json; collect_diagnostics=true ;;
+      --explain) plan_active=true; collect_diagnostics=true ;;
+    esac
+  done
   while (($#)); do
     case $1 in
       --help|-h) usage; exit 0 ;;
       --list-presets) list_presets; exit 0 ;;
       --list-desktops) list_desktops; exit 0 ;;
+      --json|--explain) shift ;;
+      --catalog) plan_catalog=true; shift ;;
+      --check-installed) plan_check_host=true; shift ;;
       --plan|--apply|--confirm|--verify|--rollback)
         [[ $mode_set == false ]] || die 'Select exactly one operation'
         mode=${1#--}; mode_set=true; shift ;;
@@ -74,6 +103,14 @@ setup_main() {
       *) die "Unknown argument: $1 (use --help)" ;;
     esac
   done
+  if [[ $plan_active == true ]]; then
+    [[ $mode == plan ]] || die '--json and --explain are only supported with --plan'
+    [[ $plan_catalog == false || $plan_output == json ]] || die '--catalog requires --json'
+    [[ $plan_catalog == false || ( ${#requested_presets[@]} == 0 && -z $desktop_choice && $plan_check_host == false ) ]] || die '--catalog does not accept selection or installed-package options'
+    plan_run
+    return
+  fi
+  [[ $plan_catalog == false && $plan_check_host == false ]] || die '--catalog requires --json; --check-installed requires --json or --explain'
   # Recovery does not depend on the currently broken account, key, or preset data.
   if [[ $mode == rollback ]]; then
     ((EUID == 0)) || die 'Run rollback through sudo or a root console'

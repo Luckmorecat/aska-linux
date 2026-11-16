@@ -282,6 +282,74 @@ cause restoration. An earlier confirmed Aska VM firewall can be adopted when
 its single source rule matches. Applying to an Omarchy installation is refused.
 This is a fresh-Arch bootstrap, not a general configuration merger.
 
+## Explaining a selection
+
+Use the read-only report path to inspect composition without loading feature
+modules or running platform/account preflight. It works from a development host:
+
+```sh
+./setup.sh --plan --explain --desktop niri-noctalia --preset game --preset hardware-amd
+./setup.sh --plan --json --desktop lucid --preset hardware-amd > selection.json
+./setup.sh --plan --json --check-installed --desktop lucid
+./setup.sh --catalog --json > catalog.json
+```
+
+`--explain` prints every selected package's preset, manifest and source line.
+Shared package names retain all origins and are installed once. Module entries
+retain the presets that selected them. These origins do not assign individual
+packages to module hooks: a preset can select both packages and several modules.
+
+`--json` emits one schema-version-1 document with the original request, normalized
+request, resolved presets/modules, package origins, manifests, diagnostics and
+check statuses. Selection errors return exit status 1 with a valid JSON report;
+successful reports return 0. Diagnostics have stable codes, a severity and a
+message, plus related module/package/capability fields when applicable. Existing
+module prerequisites/order, exclusive providers, complete desktop selection and
+declared selected-package conflicts are checked together. Malformed input remains
+an error and does not execute preset contents.
+
+The diagnostic codes in schema version 1 are:
+
+| Code | Meaning |
+| --- | --- |
+| `module_prerequisite`, `module_order` | A required module is missing or selected too late |
+| `exclusive_capability`, `missing_capability` | A capability has competing providers or no required provider |
+| `desktop_selection` | More than one complete desktop was resolved |
+| `selected_package_conflict`, `installed_package_conflict` | A module rejects a selected or installed package |
+| `installed_query_failed` | The requested installed inventory could not be read |
+| `missing_admin` | The resolved selection lacks the mandatory admin module |
+| `invalid_input` | Invalid CLI/preset/manifest/registration data stopped resolution |
+
+The default report does not query pacman or prove the target can be configured.
+`--check-installed` additionally reads `pacman -Q` once, reports installed versions
+of selected packages, and checks the registry's installed-package conflicts.
+A failed inventory query is reported as unavailable and returns 1. Neither path
+refreshes databases, installs packages, takes a state lock, reads account keys,
+or runs module preflight/install/configure hooks. Reports cannot be combined with
+apply, verify, confirm or rollback. The ordinary `--plan` and apply preflight
+continue to perform their existing machine-specific checks.
+
+Package manifests still accept names only. Version compatibility, package-manager
+dependency solving, platform, account, module preflight and runtime checks are
+explicitly `not_checked` in this increment. Special install outputs such as Chrome
+and the pinned Lucid package are not represented as official manifest packages;
+their owning modules remain visible in the report.
+
+The static Module Atlas consumes these exact CLI documents. Its capability
+checkboxes use the displayed order; importing `selection.json` preserves any
+custom CLI order and any installed-package diagnostics. To refresh the complete
+browser data from the current checkout, run the developer-only Python exporter:
+
+```sh
+python scripts/export-plan-atlas.py --output /tmp/plan-atlas.json
+```
+
+The exporter invokes the actual report CLI for every exposed desktop/capability
+combination and stores repeated records once. It includes deliberate conflict
+examples and source snapshots. It does not implement a second resolver. The
+catalog command exports preset, module, package-origin and desktop definitions
+without feature-module execution. Neither export is a package version lock.
+
 ## Extending presets
 
 Files under `presets/` are validated data, never shell programs. For example,

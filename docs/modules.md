@@ -15,7 +15,8 @@ without reordering them. Filenames do not determine execution order.
 `setup_main` from `scripts/lib/runner.sh`. The runner owns CLI parsing and the
 workflow; `bootstrap.sh` supplies shared host eligibility and verification,
 `presets.sh` resolves data, `desktops.sh` discovers desktop names/aliases/defaults,
-and `transaction.sh` owns recovery. The runner accepts `--desktop NAME` and calls
+and `transaction.sh` owns recovery. `plan.sh` renders selection reports and
+`diagnostics.sh` collects the existing validation results for those reports. The runner accepts `--desktop NAME` and calls
 the generic resolver; it contains no desktop names or variant replacement rules.
 
 The apply sequence is: resolve/load selected modules → preflight options →
@@ -307,3 +308,18 @@ even when both reuse the same shell module; compose a shared core when defining
 a variant instead of depending on another complete desktop. Without a selector,
 explicit presets retain their existing meaning; with no presets, the registered
 default is selected.
+
+## Selection reports and origins
+
+`load_packages MANIFEST [PRESET]` retains every parsed package occurrence in
+parallel origin arrays (preset, manifest and physical line number), including
+shared manifests and repeated names. The existing `packages` array remains the
+deduplicated pacman target list. Modules retain their selecting presets too.
+Standalone installer manifest loads have an empty preset origin.
+
+Selection validators call `selection_diagnostic` with stable codes. Ordinary
+setup keeps the existing fail-fast behavior; the report path enables collection
+and renders all declared conflicts. Selected-package conflict checks are shared
+by selection validation and module preflight. Installed checks in reports are
+opt-in, read-only inventory checks; they do not replace repeated privileged
+preflight or module verification. See [report usage and schema](bootstrap.md#explaining-a-selection).

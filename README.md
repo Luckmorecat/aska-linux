@@ -156,6 +156,21 @@ use `vm` for guest integration. Other physical hardware selections remain open.
 Btrfs + LUKS, Snapper/snap-pac, restic, and systemd-boot with signed UKIs/sbctl
 are proposals to evaluate when their milestones arrive.
 
+## Explain package selections
+
+Inspect package sharing and declared conflicts without loading feature modules
+or checking/modifying the host:
+
+```sh
+./setup.sh --plan --explain --desktop niri-noctalia --preset game --preset hardware-amd
+./setup.sh --plan --json --desktop lucid > selection.json
+```
+
+Add `--check-installed` to read installed versions and declared installed-package
+conflicts. JSON reports return 1 for blockers and explicitly identify unchecked
+areas, including version compatibility. See [selection reports](docs/bootstrap.md#explaining-a-selection)
+for the schema, JSON import, and the static Atlas exporter.
+
 ## Repository
 
 - `vm/docs/playground.md` — first milestone, setup procedure, and validation.

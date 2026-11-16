@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Registry data is safe to load while parsing presets. Module code is loaded
 # separately, only after all selected presets have been validated.
+source "${BASH_SOURCE[0]%/*}/diagnostics.sh"
 declare -A module_files=(
   [admin]=admin.sh
   [ssh]=ssh.sh
@@ -74,26 +75,41 @@ modules_validate_selection() {
   local -A providers=() earlier=()
   for module in "${steps[@]}"; do
     for prerequisite in ${module_requires[$module]:-}; do
-      has_step "$prerequisite" || die "Module $module requires module $prerequisite"
-      [[ ${earlier[$prerequisite]+selected} ]] || die "Module $prerequisite must precede module $module"
+      if ! has_step "$prerequisite"; then
+        selection_diagnostic module_prerequisite "Module $module requires module $prerequisite" "$module" "$prerequisite"
+      elif [[ ! ${earlier[$prerequisite]+selected} ]]; then
+        selection_diagnostic module_order "Module $prerequisite must precede module $module" "$module" "$prerequisite"
+      fi
     done
     earlier[$module]=1
     for capability in ${module_exclusive[$module]:-}; do
       previous=${providers[$capability]:-}
-      [[ -z $previous || $previous == "$module" ]] || die "Conflicting modules: $previous and $module both provide $capability; select one desktop"
-      providers[$capability]=$module
+      if [[ -n $previous && $previous != "$module" ]]; then
+        selection_diagnostic exclusive_capability "Conflicting modules: $previous and $module both provide $capability; select one desktop" "$module" "$previous" '' "$capability"
+      else
+        providers[$capability]=$module
+      fi
     done
   done
   if has_step desktop; then
-    [[ ${providers[desktop-compositor]+selected} ]] || die 'Desktop core requires a desktop compositor; select a complete desktop preset'
-    [[ ${providers[desktop-shell]+selected} ]] || die 'Desktop core requires a desktop shell; select --desktop NAME or a complete desktop preset'
+    [[ ${providers[desktop-compositor]+selected} ]] || selection_diagnostic missing_capability 'Desktop core requires a desktop compositor; select a complete desktop preset' desktop '' '' desktop-compositor
+    [[ ${providers[desktop-shell]+selected} ]] || selection_diagnostic missing_capability 'Desktop core requires a desktop shell; select --desktop NAME or a complete desktop preset' desktop '' '' desktop-shell
   fi
+}
+
+modules_check_selected_package_conflicts() {
+  local module=$1 package
+  for package in ${module_package_conflicts[$module]:-}; do
+    if [[ ${package_seen[$package]+selected} ]]; then
+      selection_diagnostic selected_package_conflict "$module conflicts with selected package $package" "$module" '' "$package"
+    fi
+  done
 }
 
 modules_check_package_conflicts() {
   local module=$1 package
+  modules_check_selected_package_conflicts "$module"
   for package in ${module_package_conflicts[$module]:-}; do
-    [[ ! ${package_seen[$package]+selected} ]] || die "$module conflicts with selected package $package"
     if pacman -Q "$package" >/dev/null 2>&1; then
       die "$module conflicts with installed package $package; use a fresh installation or review a manual desktop migration first (Aska does not remove conflicting packages)"
     fi
