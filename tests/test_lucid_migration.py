@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / 'scripts/lib'))
-from lucid_profile import Profile, SEEDS
+from lucid_profile import Profile, SEEDS, active_processes
 from lucid_release import digest, release, stamp
 
 
@@ -329,6 +329,90 @@ class MigrationTests(unittest.TestCase):
         release_path.write_text(json.dumps(data))
         profile = Profile(self.home, os.getuid(), self.new, self.bundle)
         self.assertEqual(profile.inspect()['state'], 'unsupported')
+
+
+class ProcessClassificationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.proc = self.base / 'proc'
+        self.proc.mkdir()
+        self.home = self.base / 'home'
+        self.home.mkdir()
+        self.scope = f'/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service'
+        self.manager = self.process(200, 'systemd', ['/usr/lib/systemd/systemd', '--user'], parent=1)
+        self.pam = self.process(201, '(sd-pam)', ['(sd-pam)'], parent=200, flags=0x40)
+        self.proc_patch = patch('lucid_profile.PROC', self.proc)
+        self.proc_patch.start()
+        self.addCleanup(self.proc_patch.stop)
+        self.query = patch('lucid_profile.subprocess.run', return_value=subprocess.CompletedProcess(
+            [], 0, stdout=f'MainPID=200\nControlGroup={self.scope}\n'))
+        self.query.start()
+        self.addCleanup(self.query.stop)
+        resolve = Path.resolve
+        def inaccessible_cwd(path, *args, **kwargs):
+            if path.parent.parent == self.proc and path.name == 'cwd':
+                raise PermissionError('fixture nondumpable process')
+            return resolve(path, *args, **kwargs)
+        self.cwd_patch = patch.object(Path, 'resolve', inaccessible_cwd)
+        self.cwd_patch.start()
+        self.addCleanup(self.cwd_patch.stop)
+
+    def process(self, pid, name, arguments, *, parent=200, group=200, session=200, flags=0, start=100):
+        path = self.proc / str(pid)
+        path.mkdir(exist_ok=True)
+        (path / 'comm').write_text(name + '\n')
+        (path / 'cmdline').write_bytes(('\0'.join(arguments) + '\0').encode())
+        fields = ['S', str(parent), str(group), str(session), '0', '-1', str(flags)] + ['0'] * 12 + [str(start)]
+        (path / 'stat').write_text(f'{pid} ({name}) ' + ' '.join(fields))
+        (path / 'cgroup').write_text(f'0::{self.scope}/init.scope\n')
+        return path
+
+    def test_authenticated_manager_and_unexecuted_pam_are_not_active_apps(self):
+        self.assertEqual(active_processes(os.getuid(), self.home), [])
+        self.process(202, 'quickshell', ['quickshell'])
+        self.process(203, 'python', ['python', str(self.home / '.config/lucid/helper.py')])
+        self.process(204, 'other-app', ['other-app'])
+        found = {row['pid']: row['name'] for row in active_processes(os.getuid(), self.home)}
+        self.assertEqual(found, {202: 'quickshell', 203: 'python', 204: 'uninspectable'})
+
+    def test_process_names_or_user_controlled_cgroup_do_not_grant_exception(self):
+        variants = [dict(parent=1), dict(flags=0), dict(parent=999, flags=0x40),
+                    dict(session=202, flags=0x40)]
+        for settings in variants:
+            with self.subTest(**settings):
+                self.process(202, '(sd-pam)', ['(sd-pam)'], **settings)
+                self.assertEqual(active_processes(os.getuid(), self.home),
+                                 [dict(pid=202, name='uninspectable')])
+        self.process(202, 'systemd', ['/usr/lib/systemd/systemd', '--user'], parent=1)
+        self.assertEqual(active_processes(os.getuid(), self.home), [dict(pid=202, name='uninspectable')])
+        self.process(202, '(sd-pam)', ['(sd-pam)'], flags=0x40)
+        (self.proc / '202/cgroup').write_text('0::/another.scope\n')
+        self.assertEqual(active_processes(os.getuid(), self.home), [dict(pid=202, name='uninspectable')])
+
+    def test_stale_manager_recheck_keeps_live_protected_child_deferred(self):
+        import lucid_profile
+        identity = lucid_profile._process_identity
+        for error in [FileNotFoundError, ValueError, IndexError]:
+            with self.subTest(error=error.__name__):
+                child_seen = False
+                def stale_anchor(process):
+                    nonlocal child_seen
+                    if process == self.pam:
+                        child_seen = True
+                    elif process == self.manager and child_seen:
+                        child_seen = False
+                        raise error('manager identity unavailable during child recheck')
+                    return identity(process)
+                with patch('lucid_profile._process_identity', side_effect=stale_anchor):
+                    found = active_processes(os.getuid(), self.home)
+                self.assertTrue(self.pam.exists())
+                self.assertEqual(found, [dict(pid=201, name='uninspectable')])
+
+    def test_missing_system_manager_authority_keeps_conservative_deferral(self):
+        with patch('lucid_profile.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'systemctl')):
+            self.assertEqual({row['pid'] for row in active_processes(os.getuid(), self.home)}, {200, 201})
 
 
 if __name__ == '__main__':

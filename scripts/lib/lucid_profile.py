@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -67,16 +68,78 @@ def sync_dir(path):
         os.close(fd)
 
 
-def active_processes(uid, home):
-    """Conservative: defer for compositor, Quickshell or profile/support use.
+PROC = Path('/proc')
 
-    Covers bundled Lumen/Lens/Clock and relative-path helper invocations as well
-    as the shell service. Uninspectable same-user processes defer activation.
+
+def _process_identity(process):
+    # comm may contain spaces and parentheses (notably "(sd-pam)").
+    fields = (process / 'stat').read_text().rsplit(')', 1)[1].split()
+    return dict(parent=int(fields[1]), group=int(fields[2]), session=int(fields[3]),
+                flags=int(fields[6]), start=int(fields[19]))
+
+
+def _user_manager(uid):
+    """Anchor exceptions to the system manager, never to a user-chosen name."""
+    try:
+        result = subprocess.run(
+            ['/usr/bin/systemctl', '--system', 'show', f'user@{uid}.service',
+             '--property=MainPID,ControlGroup'],
+            env={'PATH': '/usr/bin', 'LC_ALL': 'C'}, capture_output=True, text=True,
+            check=True, timeout=2)
+        properties = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+        pid = int(properties['MainPID'])
+        group = properties['ControlGroup']
+        if pid <= 1 or not group.startswith('/') or not group.endswith(f'/user@{uid}.service'):
+            return None
+        process = PROC / str(pid)
+        identity = _process_identity(process)
+        scope = f'0::{group}/init.scope'
+        if (process.stat().st_uid != uid or identity['parent'] != 1
+                or identity['group'] != pid or identity['session'] != pid
+                or (process / 'comm').read_text().strip() != 'systemd'
+                or (process / 'cmdline').read_bytes().split(b'\0')[:2] != [b'/usr/lib/systemd/systemd', b'--user']
+                or (process / 'cgroup').read_text().strip() != scope):
+            return None
+        return dict(pid=pid, identity=identity, scope=scope)
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def _manager_process(process, name, command, manager):
+    if manager is None or name not in {'systemd', '(sd-pam)'}:
+        return False
+    try:
+        identity = _process_identity(process)
+        if int(process.name) == manager['pid']:
+            return identity == manager['identity']
+        # A service can spoof names and join its user's init.scope. The kernel's
+        # PF_FORKNOEXEC bit proves this is still a fork of the anchored manager,
+        # rather than an executed application. Parentage/group/session also match.
+        # Linux include/linux/sched.h defines PF_FORKNOEXEC as 0x00000040.
+        return (name == '(sd-pam)' and command.strip() == '(sd-pam)'
+                and identity['parent'] == manager['pid'] and identity['flags'] & 0x40 != 0
+                and identity['group'] == manager['pid'] and identity['session'] == manager['pid']
+                and identity['start'] >= manager['identity']['start']
+                and (process / 'cgroup').read_text().strip() == manager['scope']
+                and _process_identity(PROC / str(manager['pid'])) == manager['identity'])
+    except (OSError, ValueError, KeyError, IndexError):
+        # Losing exemption evidence does not prove the inspected child exited.
+        # Fall back to its normal cwd check, including conservative deferral.
+        return False
+
+
+def active_processes(uid, home):
+    """Defer for compositor, Quickshell, profile/support use or unknown access.
+
+    The system user manager and its verified unexecuted PAM child are not Lucid
+    sessions; their cwd/exe can be deliberately unreadable even to their UID.
+    Every other uninspectable same-user process still defers activation.
     """
     found = []
     roots = [home / part for part in ['.config/quickshell', '.config/lucid',
                                       '.config/hypr/scripts/wallpaper']]
-    for process in Path('/proc').iterdir():
+    manager = _user_manager(uid)
+    for process in PROC.iterdir():
         if not process.name.isdigit():
             continue
         try:
@@ -84,13 +147,18 @@ def active_processes(uid, home):
                 continue
             command = (process / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
             name = (process / 'comm').read_text().strip().lower()
-            cwd = (process / 'cwd').resolve(strict=True)
             if (name in {'quickshell', 'qs', 'hyprland', 'start-hyprland'}
-                    or any(str(root) in command or cwd.is_relative_to(root) for root in roots)):
+                    or any(str(root) in command for root in roots)):
+                found.append({'pid': int(process.name), 'name': name})
+                continue
+            if _manager_process(process, name, command, manager):
+                continue
+            cwd = (process / 'cwd').resolve(strict=True)
+            if any(cwd.is_relative_to(root) for root in roots):
                 found.append({'pid': int(process.name), 'name': name})
         except PermissionError:
             found.append({'pid': int(process.name), 'name': 'uninspectable'})
-        except (OSError, ValueError):
+        except (OSError, ValueError, IndexError):
             continue
     return found
 

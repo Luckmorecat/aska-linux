@@ -1,6 +1,8 @@
 """Protect installed executable copies against customization and unsafe paths."""
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -48,6 +50,38 @@ class CopyTests(unittest.TestCase):
         self.target.symlink_to('/missing/personal')
         self.assertEqual(self.copies.apply(self.backup)['state'], 'conflict')
         self.assertTrue(self.target.is_symlink())
+
+    def test_actual_setup_library_mode_is_accepted_and_preserved_on_refresh(self):
+        project = Path(__file__).resolve().parents[1]
+        relative = 'usr/local/lib/aska/session.sh'
+        target = self.root / relative
+        # Execute setup's actual single install statement in a temporary root.
+        # This checks manifest/setup wiring, not a duplicated test-only mode.
+        statement = next(line.strip() for line in (project / 'scripts/modules/desktop.sh').read_text().splitlines()
+                         if line.strip().startswith('install ') and 'scripts/session/aska-session.sh' in line)
+        statement = statement.replace('/' + relative, '"$TEST_SYSTEM/' + relative + '"')
+        subprocess.run(['bash', '-c', statement], check=True,
+                       env={**os.environ, 'project_dir': str(project), 'TEST_SYSTEM': str(self.root)})
+        actual_mode = target.stat().st_mode & 0o777
+        copies = Copies(project, self.root, owner=os.getuid())
+        result = copies.inspect()
+        item = next(item for item in result['paths'] if item['path'] == str(target))
+        self.assertEqual(item['state'], 'current', item)
+        self.assertEqual(actual_mode, 0o644)
+        # A later recognized source change must retain the same setup mode.
+        catalog = json.loads((project / 'config/update/managed-copies.json').read_text())
+        (self.bundle / 'config/update/managed-copies.json').write_text(json.dumps(catalog))
+        for entry in catalog['files'].values():
+            destination = self.bundle / entry['source']
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(project / entry['source'], destination)
+        source = self.bundle / catalog['files'][relative]['source']
+        source.write_text(source.read_text() + '# candidate revision fixture\n')
+        copies = Copies(self.bundle, self.root, owner=os.getuid())
+        updated = copies.apply(self.backup)
+        item = next(item for item in updated['paths'] if item['path'] == str(target))
+        self.assertEqual(item['state'], 'updated', item)
+        self.assertEqual(target.stat().st_mode & 0o777, actual_mode)
 
     def test_absent_optional_copy_stays_absent(self):
         self.target.unlink()

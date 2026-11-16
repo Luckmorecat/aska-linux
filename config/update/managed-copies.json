@@ -39,7 +39,7 @@
       "baselines": [
         "914e845eacec0fe8f8fecb36388f2827b27d84c1cabe5431e42e185af23b1dea"
       ],
-      "mode": 493,
+      "mode": 420,
       "source": "scripts/session/aska-session.sh"
     }
   },
