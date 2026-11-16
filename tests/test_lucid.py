@@ -167,6 +167,7 @@ source "$project_dir/bluetooth.sh"
 source "$project_dir/lucid.sh"
 source "$project_dir/hyprland-core.sh"
 declare -A module_exclusive=([hyprland-core]=desktop-compositor)
+declare -A module_state_files=()
 steps=(desktop bluetooth hyprland-core lucid)
 source "$project_dir/transaction.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }

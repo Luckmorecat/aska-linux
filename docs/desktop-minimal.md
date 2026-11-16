@@ -26,8 +26,9 @@ sudo ./setup.sh --user alex --desktop hyprland --apply
 ```
 
 Add security, SSH, VM or GPU presets as described in [bootstrap](bootstrap.md).
-Test a new password login and sudo, then repeat the same choices with
-`--confirm` within ten minutes, before rebooting. Use `--verify` afterward.
+Apply finishes after verification. Test a new password login and sudo, then
+use `--verify` after reboot. Timed confirmation is optional: add
+`--require-confirmation` to apply and confirm within ten minutes, before rebooting.
 
 ## Daily use and configuration
 

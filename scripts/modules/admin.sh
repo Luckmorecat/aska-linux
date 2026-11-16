@@ -35,7 +35,26 @@ module_admin_preflight() {
   esac
 }
 
-module_admin_backup() { save_file "etc/sudoers.d/10-$admin_user"; }
+module_admin_backup() {
+  save_file "etc/sudoers.d/10-$admin_user"
+  printf '%s\n' "etc/sudoers.d/10-$admin_user" "${state#/}/admin" >> "$transaction/retain-on-rollback"
+  save_recovery after-files module_admin_restore_access
+}
+
+# A completed install has locked root. Keep its verified local administration
+# route when manually restoring other configuration, including on first install.
+module_admin_restore_access() {
+  [[ $2 == completed ]] || return 0
+  local user
+  user=$(cat "$1/admin") || return 1
+  [[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]] || return 1
+  [[ ! -L /etc/sudoers.d && ! -L /etc/sudoers.d/10-$user ]] || return 1
+  install -d -m 0750 /etc/sudoers.d || return 1
+  printf '%s ALL=(ALL:ALL) ALL\n' "$user" | install -m 0440 /dev/stdin "/etc/sudoers.d/10-$user" || return 1
+  visudo -cf /etc/sudoers || return 1
+  sudo -l -U "$user" >/dev/null || return 1
+  printf '%s\n' "$user" > "$3/admin"
+}
 
 module_admin_read() {
   local record name password uid gid gecos shell

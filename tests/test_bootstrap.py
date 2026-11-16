@@ -117,7 +117,7 @@ apply_exit 1
                 )
                 if rollback_status:
                     self.assertNotIn("SYSTEMCTL stop", result.stdout)
-                    self.assertIn("backup and watchdog retained", result.stderr)
+                    self.assertIn("rollback backup and any active watchdog retained", result.stderr)
                 else:
                     self.assertIn("SYSTEMCTL stop aska-bootstrap-rollback.timer", result.stdout)
 

@@ -162,7 +162,9 @@ trap - EXIT
         self.assertEqual(defaults.read_text(), (PROJECT / 'config/chrome/mimeapps.list').read_text())
         self.assertEqual(self.personal.read_text(), self.original)
         backup = Path((self.state / 'pending').read_text().strip())
-        self.assertEqual((backup / 'absent').read_text(), 'etc/xdg/mimeapps.list\n')
+        absent = (backup / 'absent').read_text().splitlines()
+        self.assertIn('etc/xdg/mimeapps.list', absent)
+        self.assertEqual(len(absent), 4)  # MIME defaults and three lifecycle metadata files.
         result = subprocess.run(['bash', str(backup / 'rollback.sh')], env=self.env,
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)

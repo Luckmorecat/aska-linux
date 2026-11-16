@@ -23,7 +23,7 @@ save_service() {
 
 save_recovery() {
   local phase=$1 handler=$2
-  case $phase in before-files|before-service) ;; *) die "Unknown recovery phase: $phase" ;; esac
+  case $phase in before-files|after-files|before-service) ;; *) die "Unknown recovery phase: $phase" ;; esac
   [[ $handler =~ ^module_[a-z0-9_]+$ ]] && declare -F "$handler" >/dev/null || die "Invalid recovery handler: $handler"
   mkdir -p "$transaction/recovery"
   {
@@ -49,10 +49,22 @@ arm_rollback() {
 }
 
 begin_transaction() {
+  local module file
+  local -A state_files=([admin]=1 [presets]=1 [accounts]=1)
   transaction=$(mktemp -d "$state/backups/apply.XXXXXXXX")
   : > "$transaction/existing"
   : > "$transaction/absent"
   : > "$transaction/services"
+  printf '2\n' > "$transaction/rollback-version"
+  if [[ ${require_confirmation:-false} == true ]]; then
+    printf 'timed\n' > "$transaction/confirmation-mode"
+  else
+    printf 'automatic\n' > "$transaction/confirmation-mode"
+  fi
+  for module in "${steps[@]}"; do
+    for file in ${module_state_files[$module]:-}; do state_files[$file]=1; done
+  done
+  for file in "${!state_files[@]}"; do save_file "${state#/}/$file"; done
   modules_run backup
   printf '%s\n' "$admin_user" > "$transaction/admin"
   printf '%s\n' "$ssh_source" > "$transaction/ssh-source"
@@ -64,7 +76,18 @@ state=/var/lib/aska
 transaction=$(cd -- "$(dirname -- "$0")" && pwd)
 exec 9> "$state/lock"
 flock 9
-[[ -f $state/pending && $(cat "$state/pending") == "$transaction" ]] || exit 0
+restore_mode=pending
+if [[ -f $state/pending && $(cat "$state/pending") == "$transaction" && ! -e $state/confirming ]]; then
+  :
+elif [[ ${1:-} == --manual && ! -e $state/pending && ! -e $state/confirming &&
+        -f $state/last-apply && $(cat "$state/last-apply") == "$transaction" ]]; then
+  restore_mode=completed
+elif [[ ${1:-} == --manual ]]; then
+  printf 'This backup is not the current rollback target; finish any interrupted completion first.\n' >&2
+  exit 1
+else
+  exit 0
+fi
 restore_failed=0
 run_recovery() {
   local phase=$1 handler
@@ -74,11 +97,20 @@ run_recovery() {
     /bin/bash "$transaction/recovery/$handler.sh" "$transaction" "$@" || restore_failed=1
   done < "$transaction/recovery/$phase"
 }
+retain_file() {
+  [[ $restore_mode == completed && -f $transaction/retain-on-rollback ]] &&
+    grep -Fxq -- "$1" "$transaction/retain-on-rollback"
+}
 run_recovery before-files
 while IFS= read -r relative; do
+  if retain_file "$relative"; then continue; fi
   cp -a "$transaction/files/$relative" "/$relative" || restore_failed=1
 done < "$transaction/existing"
-while IFS= read -r relative; do rm -f -- "/$relative" || restore_failed=1; done < "$transaction/absent"
+while IFS= read -r relative; do
+  if retain_file "$relative"; then continue; fi
+  rm -f -- "/$relative" || restore_failed=1
+done < "$transaction/absent"
+run_recovery after-files "$restore_mode" "$state"
 while read -r service enabled active; do
   case $enabled in
     enabled) systemctl enable "$service.service" ;;
@@ -93,27 +125,35 @@ while read -r service enabled active; do
   fi
 done < "$transaction/services"
 if ((restore_failed)); then
-  printf 'Restoration incomplete; pending backup retained. Repair the reported errors and rerun --rollback from a console.\n' >&2
+  printf 'Restoration incomplete; rollback backup retained. Repair the reported errors and rerun --rollback from a console.\n' >&2
   exit 1
 fi
-rm -f "$state/pending"
-logger -t aska 'Restored system configuration after an unconfirmed bootstrap'
+if [[ $restore_mode == completed ]]; then
+  rm -f "$state/last-apply"
+else
+  rm -f "$state/pending"
+fi
+logger -t aska 'Restored previous managed system configuration'
 ROLLBACK
   chmod 0700 "$transaction/rollback.sh"
   printf '%s\n' "$transaction" > "$state/pending"
   trap 'apply_exit $?' EXIT
-  arm_rollback
+  if [[ ${require_confirmation:-false} == true ]]; then arm_rollback; fi
 }
 
 apply_exit() {
   local result=$1
   if ((result != 0)) && [[ -n ${transaction:-} ]]; then
+    if [[ -f ${state:-/var/lib/aska}/confirming && $(cat "${state:-/var/lib/aska}/confirming") == "$transaction" ]]; then
+      printf 'Completion interrupted; administrator access retained. Repeat the matching --confirm to finish.\n' >&2
+      return
+    fi
     printf 'Apply failed; restoring managed configuration.\n' >&2
     flock -u 9
     if /bin/bash "$transaction/rollback.sh"; then
       systemctl stop aska-bootstrap-rollback.timer || true
     else
-      printf 'Automatic restore incomplete; backup and watchdog retained. Use --rollback from a console after repairing the reported errors.\n' >&2
+      printf 'Automatic restore incomplete; rollback backup and any active watchdog retained. Use --rollback from a console after repairing the reported errors.\n' >&2
     fi
   fi
 }
@@ -131,10 +171,17 @@ confirm_transaction() {
   [[ $(cat "$transaction/admin") == "$admin_user" ]] || die 'Admin does not match pending setup'
   [[ $(cat "$transaction/ssh-source") == "$ssh_source" ]] || die 'SSH source does not match pending setup'
   [[ $(printf '%s\n' "${selected_presets[@]}" | sort) == "$(sort "$transaction/presets")" ]] || die 'Presets do not match pending setup'
-  if [[ ! -f $receipt ]]; then
+  if [[ ! -f $receipt && ( ! -f $transaction/confirmation-mode || $(cat "$transaction/confirmation-mode") == timed ) ]]; then
     systemctl is-active --quiet aska-bootstrap-rollback.timer || die 'Rollback timer expired; rerun apply'
   fi
   verify_setup
+  finish_transaction
+}
+
+# Called only after verification, with the state lock held. Both normal apply
+# and optional access confirmation use this resumable completion boundary.
+finish_transaction() {
+  local receipt=$state/confirming file
   if [[ ! -f $receipt ]]; then
     # Prepare every metadata write while rollback remains authorized and root's
     # password is unchanged. Old backups already contain these feature inputs.
@@ -160,6 +207,10 @@ confirm_transaction() {
     systemctl stop aska-bootstrap-rollback.timer
   fi
   passwd -l root
+  if [[ -f $transaction/rollback-version ]]; then
+    printf '%s\n' "$transaction" > "$state/last-apply.new"
+    mv -T -- "$state/last-apply.new" "$state/last-apply"
+  fi
   rm "$receipt"
-  printf 'Access confirmed; rollback cancelled and root password locked.\n'
+  printf 'Setup finalized; root password locked.\n'
 }

@@ -25,9 +25,10 @@ Use your actual username. On physical machines, add `--preset hardware-amd`
 or `--preset hardware-nvidia` as described in [hardware selection](hardware.md).
 Add `--preset vm` on QEMU/KVM. For remote access,
 add `--preset ssh`, a public key, and `--ssh-from IPV4` as in the
-[bootstrap guide](bootstrap.md). Complete a fresh local password login and
-sudo, then repeat the selections with `--confirm` within ten minutes, before
-rebooting. Use `--verify` afterward. Configuration verification does not replace
+[bootstrap guide](bootstrap.md). Apply finishes after verification. Test a fresh
+local password login and sudo, then use `--verify` after reboot. Add
+`--require-confirmation` to apply only if you want the optional ten-minute
+confirmation window. Configuration verification does not replace
 testing password login and rendering at the VM or physical console.
 
 The package manifest selects official Arch packages, with Hyprland >= 0.57 for
@@ -52,7 +53,7 @@ disabled. Aska omits Debian updater/repository integration, adds icon locations
 and a command symlink, and records the source URL, version, SHA256, and signing
 fingerprint in `/usr/share/doc/google-chrome/aska-source.json`.
 This happens before
-the ten-minute access rollback timer starts. Build files and the temporary user
+the optional ten-minute access rollback timer starts. Build files and the temporary user
 are removed afterward; build tools and installed packages remain. An existing
 `google-chrome` installation is retained; it is not retroactively authenticated.
 Run the helper below explicitly to replace a prior AUR installation with a
@@ -161,12 +162,13 @@ keep the default Aska command for normal first login.
 
 A separate text console (Ctrl+Alt+F2) allows password login even if the desktop
 is broken. SSH is optional. See [maintenance and recovery](maintenance-recovery.md)
-for console repair and backup restoration. Pending apply can
-be restored with `sudo ./setup.sh --rollback`: it restores managed desktop
+for console repair and backup restoration. Pending setup or the latest completed
+apply can be restored with `sudo ./setup.sh --rollback`, including after reboot.
+It restores managed desktop
 system files, the previous boot target, and login service states along with
 the access baseline. It stops the graphical session. Installed packages and
-personal files are retained. After confirmation, changes require a new reviewed
-apply or manual recovery; rollback is for pending transactions.
+personal files are retained. Completed rollback keeps the primary user's sudo
+access and leaves root locked.
 
 Accelerated graphics are recommended for a usable physical desktop and VM.
 The playground uses `virtio-vga-gl` with 3D acceleration and an EGL render

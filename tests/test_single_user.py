@@ -106,7 +106,11 @@ cp() {
   if [[ $failure == prepare && $2 == */confirmation/ssh-source || $failure == publish && $2 == "$state/admin" ]]; then return 1; fi
   command cp "$@"
 }
-mv() { [[ $failure != fence ]] && command mv "$@"; }
+mv() {
+  [[ $failure != fence ]] || return 1
+  [[ $failure != latest || ${@: -1} != "$state/last-apply" ]] || return 1
+  command mv "$@"
+}
 passwd() {
   [[ $* == '-l root' ]]
   : > "$state/root-locked"
@@ -118,7 +122,7 @@ rm() {
 }
 confirm_transaction
 """
-        for failure in ['watchdog', 'verify', 'prepare', 'fence', 'publish', 'stop', 'root', 'cleanup']:
+        for failure in ['watchdog', 'verify', 'prepare', 'fence', 'publish', 'stop', 'root', 'latest', 'cleanup']:
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temporary:
                 state = Path(temporary)
                 transaction = state / 'backups/apply.test'
@@ -128,6 +132,7 @@ confirm_transaction
                 (transaction / 'admin').write_text('alex\n')
                 (transaction / 'ssh-source').write_text('192.0.2.1\n')
                 (transaction / 'presets').write_text('base\nsecurity\nssh\n')
+                (transaction / 'rollback-version').write_text('2\n')
                 sudo = state / 'sudo-route'
                 sudo.write_text('password-required sudo\n')
                 (transaction / 'existing').write_text('')
@@ -148,7 +153,7 @@ confirm_transaction
                 before_fence = failure in ['watchdog', 'verify', 'prepare', 'fence']
                 self.assertEqual((state / 'pending').exists(), before_fence)
                 self.assertEqual((state / 'confirming').exists(), not before_fence)
-                self.assertEqual((state / 'root-locked').exists(), failure in ['root', 'cleanup'])
+                self.assertEqual((state / 'root-locked').exists(), failure in ['root', 'latest', 'cleanup'])
                 recovery = subprocess.run(['bash', str(saved)], env=environment,
                                           text=True, capture_output=True)
                 self.assertEqual(recovery.returncode, 0, recovery.stderr)
@@ -172,6 +177,7 @@ confirm_transaction
                 self.assertFalse((state / 'pending').exists())
                 self.assertFalse((state / 'confirming').exists())
                 self.assertFalse((state / 'accounts').exists())
+                self.assertEqual((state / 'last-apply').read_text().strip(), str(transaction))
                 for name in ['admin', 'presets', 'ssh-source']:
                     self.assertEqual((state / name).read_text(), (transaction / name).read_text())
 

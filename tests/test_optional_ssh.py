@@ -86,7 +86,9 @@ systemctl() { echo 'Unexpected service check' >&2; return 90; }
 arm_rollback() { :; }
 begin_transaction
 trap - EXIT
-[[ $(cat "$state/saved") == etc/sudoers.d/10-alex ]]
+grep -qx 'etc/sudoers.d/10-alex' "$state/saved"
+! grep -q 'etc/ssh' "$state/saved"
+[[ $(wc -l < "$state/saved") == 4 ]]
 [[ ! -s $transaction/services ]]
 ''', tmp)
             self.assertEqual(result.returncode, 0, result.stderr)

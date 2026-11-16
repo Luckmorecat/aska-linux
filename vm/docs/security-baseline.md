@@ -59,11 +59,13 @@ First confirm your client address with `printf '%s\n' "$SSH_CONNECTION"`.
 
 ```sh
 cd ~/aska-linux
-./setup.sh --preset security --preset ssh --plan --ssh-from 192.168.122.1
-sudo ./setup.sh --preset security --preset ssh --apply --ssh-from 192.168.122.1
+./setup.sh --preset security --preset ssh --plan --ssh-from 192.168.122.1 --require-confirmation
+sudo ./setup.sh --preset security --preset ssh --apply --ssh-from 192.168.122.1 --require-confirmation
 ```
 
-The plan is read-only. Apply backs up managed SSH/sudo/UFW settings under
+These remote-access examples opt into timed confirmation. Ordinary apply
+finishes after verification without a timer. The plan is read-only. Apply
+backs up managed SSH/sudo/UFW settings under
 `/var/lib/aska/backups`, then schedules a rollback in 10 minutes before changing
 policy. It adds the SSH allow rule before enabling UFW and enables `ufw.service`
 at boot. If setup fails or is not confirmed, rollback restores the previous
@@ -80,7 +82,9 @@ sudo ./setup.sh --preset security --preset ssh --confirm --ssh-from 192.168.122.
 ```
 
 Confirm checks firewall state and existing SSH/sudo settings, then cancels the
-rollback. The transient rollback timer does not survive reboot, so confirmation
+timer. Manual `--rollback` remains available for the latest completed apply,
+including after reboot, while retaining the primary user's sudo access.
+The transient rollback timer does not survive reboot, so timed confirmation
 must happen before rebooting. Do not edit or delete the pending state under
 `/var/lib/aska` to bypass this step. Use the same preset selections for apply
 and confirm; if the VM preset was also selected, repeat it in both operations.

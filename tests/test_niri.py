@@ -163,7 +163,8 @@ fi
                 self.assertEqual(result.returncode, 0, result.stderr)
                 backup = Path((state / 'pending').read_text().strip())
                 installed = {str(file.relative_to(system)) for file in system.rglob('*') if file.is_file()}
-                self.assertEqual(set((backup / 'absent').read_text().splitlines()), installed)
+                metadata = {str(state / name).lstrip('/') for name in ['admin', 'presets', 'accounts']}
+                self.assertEqual(set((backup / 'absent').read_text().splitlines()), installed | metadata)
                 self.assertIn('usr/local/bin/aska-niri', installed)
                 self.assertEqual((system / 'etc/aska/desktop-shell').read_text(), provider + '\n')
                 # A changed installed profile must fail before replacing files.

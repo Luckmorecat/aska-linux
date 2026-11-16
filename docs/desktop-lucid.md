@@ -22,15 +22,16 @@ GPU presets as in [bootstrap](bootstrap.md). `--desktop lucid` adds the desktop
 even with other presets and replaces a directly requested desktop preset.
 The equivalent standalone preset is `--preset lucid`.
 
-Test a new local password login and password-required sudo, then confirm within
-ten minutes, before rebooting:
+Apply finishes after verification. Test a new local password login and
+password-required sudo, then verify after reboot:
 
 ```sh
-sudo ./setup.sh --desktop lucid --confirm
 sudo ./setup.sh --desktop lucid --verify
 ```
 
-Repeat the same user/preset/SSH arguments for each phase. No desktop selector
+Timed confirmation is optional: add `--require-confirmation` to apply, then
+repeat the same user/preset/SSH arguments with `--confirm` within ten minutes,
+before rebooting. Repeat the same selections for verification. No desktop selector
 defaults to `hyprland-waybar` when there are no explicit presets. `--preset base`
 alone continues to select an administration baseline without a desktop.
 `--desktop lucid-shell` is an alias for Lucid. Use `--list-desktops` to discover

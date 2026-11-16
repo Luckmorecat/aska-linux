@@ -153,12 +153,16 @@ sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --apply
 Add `--preset hardware-amd` or `--preset hardware-nvidia` for the physical GPU.
 Use `--preset vm` on QEMU/KVM; ordinary virtual graphics need neither vendor
 preset. No SSH key or source address is required.
-After apply, make a fresh local password login on another console or at the
-greeter, run `sudo -k` then `sudo -v`, and repeat the same selections with
-`--confirm` within ten minutes. Confirm before rebooting; run `--verify` after
-reboot. Keep the original console open until this succeeds.
+Apply finishes after verification, with no separate confirmation or timer.
+Make a fresh local password login on another console or at the greeter and run
+`sudo -k` then `sudo -v`. Keep the original console open until this succeeds.
+After reboot, repeat the same selections with `--verify`.
+The [fresh Arch lifecycle validation](../vm/docs/install-lifecycle-validation.md)
+covers automatic completion, cold boot, completed rollback, optional confirmation,
+real timer expiry, and failure recovery.
 
-The following examples instead select **remote administration** explicitly.
+The following examples select **remote administration** and opt into timed
+confirmation with `--require-confirmation`.
 
 These examples are run on the **new target machine**, from a root console or
 through a working administrative account. `192.168.122.1` is only the playground
@@ -170,7 +174,7 @@ supported by this first version.
 ```sh
 cd /opt/aska-linux
 ./setup.sh --user alex --preset security --preset ssh --ssh-key /root/alex.pub \
-  --ssh-from 192.168.122.1 --plan
+  --ssh-from 192.168.122.1 --plan --require-confirmation
 ```
 
 Preview does not request sudo, refresh package databases, create state files,
@@ -185,7 +189,7 @@ or use sudo when operating as an existing administrator:
 
 ```sh
 ./setup.sh --user alex --preset security --preset ssh --ssh-key /root/alex.pub \
-  --ssh-from 192.168.122.1 --apply
+  --ssh-from 192.168.122.1 --apply --require-confirmation
 ```
 
 On a VM, add `--preset vm` to both commands. Apply uses a normal
@@ -202,21 +206,27 @@ apply. Installed package upgrades remain in place. This stop has no pending
 access transaction to confirm; it is different from an apply that completed
 and armed the confirmation timer below.
 
-Apply backs up managed configuration and arms a 10-minute rollback before
-changing administrative access. It configures sudo and, when SSH is selected,
-a valid admin key before
-restricting SSH. The SSH preset disables root SSH, while the root
-password is left in its existing state until access is confirmed. Existing
+Apply backs up managed configuration before changing administrative access.
+It configures sudo and, when SSH is selected, a valid admin key before
+restricting SSH. The SSH preset disables root SSH. Ordinary apply verifies the
+result, records the selected user and presets, locks the root password, and
+retains the latest backup for manual rollback. Existing
 unrelated sudo rules and group memberships are preserved; NOPASSWD grants for
 the selected administrator cause verification to fail instead of silently
 weakening the password requirement.
 
+With `--require-confirmation`, apply arms a 10-minute rollback before changing
+configuration and leaves the root password unchanged until `--confirm`.
 The watchdog uses a fixed monotonic deadline relative to boot, so reloading
 systemd units cannot extend the confirmation window. Perl, already required by
 Git, supplies the same monotonic clock used by the timer. Suspend pauses that
 clock; keep the machine awake during confirmation. Reboot discards the timer.
 
-## Confirm access before reboot
+## Optional timed confirmation
+
+This step is needed only when apply used `--require-confirmation`. The option
+also works with ordinary `--plan`; it is not accepted with selection-only
+`--json`/`--explain` reports or with confirm, verify, and rollback operations.
 
 For local setup, use the fresh console login described above. For SSH setup,
 from a separate client connection, log in using the selected admin and the
@@ -231,12 +241,13 @@ sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
 
 Repeat `--preset vm` here if it was selected during apply. You may omit
 `--ssh-key` after the key has been installed. Confirmation verifies the settings,
-prepares the selected metadata and atomically retires pending rollback before
-locking the root password. This preserves the verified sudo route even if
-confirmation is interrupted. An unfinished confirmation retains a root-only
-receipt; repeat the same `--confirm` command to finish, even if the timer has
-already stopped. A new apply is refused until confirmation finishes. Errors
-before that boundary leave root unchanged and the pending rollback available.
+finishes the installation and cancels the timer. Manual rollback remains
+available afterward. Both ordinary apply and confirmation use a resumable
+completion step: an interruption after automatic rollback is retired leaves a
+root-only receipt. Repeat the same selections with `--confirm` to finish, even
+if no timer is active. New apply and rollback operations wait for that step to
+finish. Errors before that boundary trigger immediate configuration recovery
+during apply, or leave the timer available during optional confirmation.
 The command is your explicit assertion that a fresh admin login and sudo worked;
 it cannot prove possession of the private key by itself.
 
@@ -255,27 +266,35 @@ services, and selected firewall/agent state. Independently review
 
 ## Rollback and repeat runs
 
-If apply fails, or access is not confirmed, the saved rollback restores managed
-configuration and prior SSH/UFW service state. To restore immediately while a
-transaction is pending, use a root console or working admin session:
+An apply failure after backup triggers immediate configuration recovery. With
+timed confirmation, expiry also triggers recovery. To undo the pending setup
+or the latest completed apply, use a root console or working admin session:
 
 ```sh
 sudo /opt/aska-linux/setup.sh --rollback
 ```
 
-Backups are root-only under `/var/lib/aska/backups`. The pending record and state
-lock serialize apply, confirmation, and rollback. Rollback scripts are stored
-with their backup and run independently of the source checkout.
+Backups are root-only under `/var/lib/aska/backups`. Rollback selects a pending
+transaction first, otherwise the completed transaction in `/var/lib/aska/last-apply`.
+Completed rollback works after reboot and consumes that rollback target; it
+does not walk backward through older installs. A failed pending apply leaves
+the previous completed target available. State locking prevents concurrent
+apply, completion, and recovery. Saved scripts and handlers run independently
+of the source checkout; completed recovery requires their explicit `--manual`
+argument, so a delayed watchdog cannot undo a completed install.
 
 Recovery attempts all saved files and service states even if a firewall command
 fails. If any restoration step fails, it reports incomplete recovery and retains
-the pending backup; an immediate failure also leaves the watchdog available for
-its scheduled attempt. Repair the reported problem from a console and rerun
+the rollback target; an immediate failure also leaves any active watchdog
+available for its scheduled attempt. Repair the problem from a console and rerun
 `--rollback`. A retained backup can be restored after reboot even though its
 transient timer no longer exists. Do not assume that an incomplete recovery
 restored the firewall just because SSH became accessible again.
 
-Rollback covers managed SSH/sudo/UFW configuration and service state. When the
+Rollback covers managed SSH/sudo/UFW configuration, saved selection metadata,
+and service state. Completed rollback retains the primary user's sudo rule
+and managed identity because the root password is already locked. It does not
+unlock root. Pending rollback restores the previous sudo configuration. When the
 desktop is selected it also restores desktop system files, the previous default
 boot target, and greetd/tty1 service states. It ends the graphical session during
 recovery. Per-user desktop files seeded at login are retained. It does
@@ -286,11 +305,13 @@ Those steps establish identities; retaining them avoids deleting access or data 
 Reapplying presets is additive: installed packages are not reinstalled when
 current, keys/rules are not duplicated, and unrelated packages are not removed.
 Leaving a preset off a later command does not uninstall it or disable its service.
-Each apply still requires fresh access confirmation. Changing a previously
-confirmed administrator or existing nonempty firewall source requires a reviewed
+Normal apply finishes automatically; add `--require-confirmation` when a new
+timed access check is wanted. Changing the managed administrator or an existing
+nonempty firewall source requires a reviewed
 migration. Adding `ssh` and its first source exception to a confirmed local-only
-security setup is supported; repeat all desired presets and confirm a new SSH
-login. Removing `ssh` does not disable an existing server, and dropping its
+security setup is supported; repeat all desired presets and test a new SSH
+login, confirming if timed mode was selected. Removing `ssh` does not disable an
+existing server, and dropping its
 managed firewall exception is refused rather than risking remote lockout.
 Local-only security should be applied from a local console; a detected SSH
 session is refused. This check is a safeguard, not proof of console access if
@@ -429,8 +450,9 @@ The fixed-role `accounts` preset and its role-key options have been removed.
 Use the same previously confirmed primary user with `--user NAME`, and select
 `ssh` alongside your other desired presets. A new apply replaces the managed SSH
 allowlist with that primary user only. The preview reports this policy change.
-Confirm from a fresh primary-user SSH connection after testing sudo. Confirmation
-retires the old accounts marker; rollback before confirmation restores the old
+Test a fresh primary-user SSH connection and sudo; if you selected timed mode,
+confirm before its deadline. Completion retires the old accounts marker;
+rollback restores the old
 SSH policy and leaves that marker intact.
 
 Existing extra users, homes, passwords, groups, keys, and unrelated sudo rules

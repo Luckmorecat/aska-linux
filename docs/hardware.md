@@ -67,10 +67,10 @@ sudo ./setup.sh --user alex --preset security --preset desktop-hyprland --preset
 
 Replace `hardware-amd` with `hardware-nvidia` for supported NVIDIA hardware.
 Use your real account name. Test a fresh console login and password-protected
-sudo, then repeat **all the same selections** with `--confirm` within ten minutes,
-before rebooting. The new GPU driver may require a reboot before graphical
-login works; use console access for confirmation in that case. After confirming,
-reboot and repeat the selections with `--verify`.
+sudo after apply completes. The new GPU driver may require a reboot before
+graphical login works; reboot and repeat all selections with `--verify`.
+If you opted into `--require-confirmation`, use console access to test login
+and run the matching `--confirm` within ten minutes, before rebooting.
 
 The runner checks installed packages and managed configuration. It does not
 claim to test rendering. Package installation and upgrades, including drivers,

@@ -173,18 +173,23 @@ before the watchdog is armed or any configuration hook runs.
 
 For the concrete firewall and desktop recovery needs, `save_recovery PHASE
 FUNCTION` captures a namespaced function into the protected transaction directory.
-The two phases are `before-files` (before restoring configuration) and
-`before-service` (after restoring that service's enablement, before its activity).
+The phases are `before-files` (before restoring configuration), `after-files`
+(after configuration, before services), and `before-service` (after restoring
+that service's enablement, before its activity).
 Handlers run in registration order, derived from selected module order. Each
 receives the transaction path as `$1`; `before-service` also receives the service
-name as `$2` and must ignore unrelated services.
+name as `$2` and must ignore unrelated services. `after-files` receives the
+recovery mode (`pending` or `completed`) as `$2` and the state directory as `$3`.
+The admin handler uses it to retain password-protected sudo after completed
+rollback, when root is locked. Its sudo rule and managed identity are listed
+in `retain-on-rollback` so completed recovery does not remove them first.
 
 Captured handlers must be self-contained: use only arguments, saved transaction
 files, and installed system commands. They cannot call helpers from the checkout
 or rely on the apply process's globals. A handler must attempt each of its own
 restoration steps, accumulate failures, and return nonzero if any fail. The
 recovery engine runs each saved handler in a separate Bash process, continues
-with other handlers/files/services after failure, and retains pending state if
+with other handlers/files/services after failure, and retains the rollback target if
 anything failed. Keep the whole backup directory when transporting a recovery
 artifact: `rollback.sh`, saved files, metadata and captured `recovery/` scripts.
 No live module file or source checkout is needed to execute it.
@@ -192,7 +197,9 @@ No live module file or source checkout is needed to execute it.
 Existing saved rollback scripts remain directly executable; the runner does not
 rewrite them. Feature confirmation metadata is declared in `module_state_files`
 in the registry. Firewall retains `ssh-source`; the runner copies it from the
-matching transaction only after verification and access confirmation. This also
+matching transaction after verification, automatically on normal apply or after
+explicit confirmation in timed mode. Its previous values are backed up with
+the runner's `admin`, `presets`, and legacy `accounts` metadata. This also
 works for pending transactions created before modules existed. Confirmation
 prepares all retained metadata before atomically renaming `pending` to a
 `confirming` receipt under the state lock. That rename fences historical
@@ -201,6 +208,15 @@ and verified sudo configuration; a matching confirmation retry verifies again
 and finishes publication, timer cancellation and root locking. An absent or
 inactive timer is acceptable on that retry. New apply operations remain blocked
 until the receipt is cleared; pending rollback is never recreated.
+
+New transactions record `confirmation-mode` as `automatic` or `timed`; only
+timed mode arms the watchdog. Completion publishes `last-apply` atomically
+before removing the receipt. `--rollback` prioritizes pending setup, otherwise
+uses that completed target. Saved scripts require `--manual` and a matching
+`last-apply` to undo a completed install; timer invocations can restore only
+pending setup. Completed rollback clears its target after successful recovery.
+Older saved scripts retain their original pending-only behavior and are not
+advertised as completed rollback targets.
 
 
 ## Adding a capability

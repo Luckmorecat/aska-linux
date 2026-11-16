@@ -69,9 +69,10 @@ before selecting a driver. An existing manually managed GPU stack can be used
 without either hardware preset, but it must provide the correct 64/32-bit
 OpenGL and Vulkan drivers; review any provider selection offered by pacman.
 
-Repeat the same arguments with `--confirm` after testing a fresh local login and
-sudo, within ten minutes and before rebooting. Reboot for driver changes when
-needed, then repeat them with `--verify`. As with other presets, package changes
+Apply finishes automatically. Test a fresh local login and sudo, reboot for
+driver changes when needed, then repeat the selections with `--verify`.
+If apply used `--require-confirmation`, run the matching `--confirm` within
+ten minutes and before rebooting. As with other presets, package changes
 and upgrades are outside configuration rollback.
 
 `--preset game` alone requires only `base`; it does not select a compositor,

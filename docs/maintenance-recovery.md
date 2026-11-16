@@ -7,7 +7,7 @@ whole-system backup tool. SSH is optional throughout these procedures.
 ## Keep a record and a backup
 
 Keep the source checkout and record its commit (`git rev-parse HEAD`), chosen
-username, presets, and any SSH source. After confirmation, root can also inspect
+username, presets, and any SSH source. After completion, root can also inspect
 `/var/lib/aska/admin` and `/var/lib/aska/presets`. Use the same selections for
 later verification; omitting a preset does not uninstall it.
 
@@ -123,7 +123,7 @@ sudo systemctl set-default graphical.target
 sudo systemctl enable --now greetd
 ```
 
-## Recover an unconfirmed setup
+## Roll back an installation
 
 From a working console, run:
 
@@ -131,13 +131,22 @@ From a working console, run:
 sudo /opt/aska-linux/setup.sh --rollback
 ```
 
-This only works while `/var/lib/aska/pending` exists. It restores the managed
-configuration and previous service states, including console login. It stops
-the desktop when the desktop preset was part of the transaction. It does not
-undo package upgrades, personal files, account creation, or password changes.
-The ten-minute watchdog does not survive reboot; a retained pending transaction
-can still be rolled back manually after reboot. After confirmation there is no
-pending transaction: use your backup/manual repair, not `--rollback`.
+This restores a pending setup first, otherwise the latest completed apply
+recorded in `/var/lib/aska/last-apply`. It works after reboot and restores
+managed configuration, selection metadata, and previous service states,
+including console login. It stops the desktop when the desktop preset was
+part of the transaction. Completed rollback retains the primary user's sudo
+rule and managed identity; root stays locked. It does not undo package upgrades,
+personal files, account creation, or password changes.
+
+A successful completed rollback consumes that target. Older backups remain
+on disk but are not selected by another `--rollback`. A failed recovery keeps
+its target for retry. If completion was interrupted, repeat the matching
+`--confirm` command to finish before rolling back.
+
+The optional `--require-confirmation` timer does not survive reboot. Confirm
+that mode before rebooting; a retained pending transaction can still be
+rolled back manually afterward. Ordinary apply needs no separate confirmation.
 
 ## Practice restoring personal files
 

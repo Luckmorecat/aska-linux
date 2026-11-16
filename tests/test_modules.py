@@ -198,12 +198,12 @@ module_desktop_verify() { record verify-desktop; }
                     script.write(f'\nmodule_chrome_{phase}() {{ :; }}\n')
             with (root / 'scripts/lib/transaction.sh').open('a') as script:
                 script.write(r'''
-save_file() { record "backup-$1"; }
+save_file() { if [[ $1 == etc/* ]]; then record "backup-$1"; fi; }
 arm_rollback() { record watchdog; }
 ''')
             (root / 'scripts/install-google-chrome.sh').write_text(
                 '#!/bin/bash\nprintf "chrome-install\\n" >> "${0%/scripts/*}/trace"\n')
-            result = subprocess.run(['bash', str(root / 'setup.sh'), '--user', 'admin', '--apply',
+            result = subprocess.run(['bash', str(root / 'setup.sh'), '--user', 'admin', '--apply', '--require-confirmation',
                                      '--preset', 'desktop-hyprland'], text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             trace = (root / 'trace').read_text().splitlines()
@@ -250,6 +250,8 @@ module_admin_verify() { record verify-admin; }
             script.write(r"""
 arm_rollback() { record watchdog; }
 apply_exit() { record "restore-request-$1"; }
+systemctl() { if [[ $1 == is-active ]]; then return 3; fi; }
+passwd() { [[ $* == '-l root' ]] || exit 99; record lock-root; }
 """)
         # This extension changes only a preset, manifest, registry and module.
         # Runner/setup remain byte-identical to the isolated fixture above.
@@ -288,8 +290,11 @@ module_sample_tool_verify() { record verify-sample; }
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.trace(), [
             'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
-            'watchdog', 'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample'])
+            'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample', 'lock-root'])
         self.assertIn('example-package', result.stdout)
+        self.assertFalse((self.root / 'state/pending').exists())
+        self.assertFalse((self.root / 'state/confirming').exists())
+        self.assertTrue((self.root / 'state/last-apply').exists())
 
     def test_default_and_explicit_plan_never_install_backup_configure_or_create_state(self):
         for args in [[], ['--plan']]:
@@ -310,7 +315,7 @@ module_sample_tool_verify() { record verify-sample; }
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.trace(), [
             'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
-            'watchdog', 'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample'])
+            'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample', 'lock-root'])
         self.assertIn('example-package', result.stdout)
         self.assertEqual((self.root / 'scripts/lib/runner.sh').read_bytes(), runner)
 
@@ -355,7 +360,25 @@ module_sample_tool_verify() { record verify-sample; }
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.trace(), [
             'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
-            'watchdog', 'configure-admin', 'configure-sample', 'restore-request-1'])
+            'configure-admin', 'configure-sample', 'restore-request-1'])
+
+    def test_timed_confirmation_is_explicit_and_does_not_finalize_apply(self):
+        result = self.run_cli('--apply', '--preset', 'sample-tool', '--require-confirmation')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('watchdog', self.trace())
+        self.assertNotIn('lock-root', self.trace())
+        self.assertTrue((self.root / 'state/pending').exists())
+        self.assertFalse((self.root / 'state/last-apply').exists())
+
+    def test_confirmation_option_is_rejected_for_other_operations_and_reports(self):
+        for args in [('--confirm',), ('--verify',), ('--rollback',), ('--plan', '--json'),
+                     ('--plan', '--explain'), ('--apply', '--require-confirmation')]:
+            with self.subTest(args=args):
+                result = self.run_cli(*args, '--require-confirmation')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('--require-confirmation', result.stdout + result.stderr)
+                self.assertEqual(self.trace(), [])
+                self.assertFalse((self.root / 'state').exists())
 
     def test_help_and_listing_discover_description_without_loading_module(self):
         (self.root / 'scripts/modules/sample-tool.sh').write_text('exit 99\n')

@@ -33,9 +33,10 @@ sudo ./setup.sh --user alex --desktop niri-noctalia --preset chrome --apply
 ```
 
 Add security, optional SSH, VM or GPU presets as described in
-[bootstrap](bootstrap.md). Test a fresh local password login and sudo, then
-repeat the same user and preset choices with `--confirm` within ten minutes,
-before rebooting. Use `--verify` afterward. Configuration verification does not
+[bootstrap](bootstrap.md). Apply finishes after verification. Test a fresh local
+password login and sudo, then use `--verify` after reboot. Timed confirmation
+is optional through `--require-confirmation`; see bootstrap for its deadline
+and matching `--confirm` command. Configuration verification does not
 prove working graphical login or screen sharing.
 
 The shared greetd/tuigreet greeter uses tty1, remembers the username and still

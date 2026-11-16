@@ -14,6 +14,7 @@ usage() {
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
                   [--preset NAME [NAME...]]... [--user NAME]
                   [--desktop NAME]
+                  [--require-confirmation]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
        ./setup.sh --list-desktops
@@ -32,9 +33,11 @@ Optional presets include base automatically. SSH requires --preset ssh.
 security + ssh requires --ssh-from; security alone opens no inbound ports.
 Use root/sudo for apply, confirm, verify, and rollback. Apply retains pacman's
 transaction confirmation and prompts interactively if admin needs a password.
-After apply: test a NEW local password login (or SSH when selected) and sudo,
-then repeat the same preset,
-admin and SSH-source arguments with --confirm within 10 minutes, before reboot.
+Apply finishes after verification; --rollback restores the latest apply even
+after completion or reboot, retaining the primary user's sudo access.
+Use --require-confirmation with --apply (or --plan) for a 10-minute rollback
+timer. Test a NEW login and sudo, then repeat the same user/preset/SSH-source
+options with --confirm before the deadline and before rebooting.
 No passwords are accepted as command-line options or saved by the runner.
 --json and --explain report selection data without loading feature modules or
 running host/account preflight. --check-installed additionally reads pacman -Q.
@@ -51,6 +54,7 @@ setup_main() {
   local package version argument
   mode=plan
   mode_set=false
+  require_confirmation=false
   admin_user=
   user_selected=false
   desktop_choice=
@@ -85,6 +89,9 @@ setup_main() {
       --json|--explain) shift ;;
       --catalog) plan_catalog=true; shift ;;
       --check-installed) plan_check_host=true; shift ;;
+      --require-confirmation)
+        [[ $require_confirmation == false ]] || die 'Select --require-confirmation only once'
+        require_confirmation=true; shift ;;
       --plan|--apply|--confirm|--verify|--rollback)
         [[ $mode_set == false ]] || die 'Select exactly one operation'
         mode=${1#--}; mode_set=true; shift ;;
@@ -112,6 +119,9 @@ setup_main() {
       *) die "Unknown argument: $1 (use --help)" ;;
     esac
   done
+  if [[ $require_confirmation == true ]]; then
+    [[ ( $mode == plan || $mode == apply ) && $plan_active == false ]] || die '--require-confirmation is only supported with ordinary --plan or --apply'
+  fi
   if [[ $plan_active == true ]]; then
     [[ $mode == plan ]] || die '--json and --explain are only supported with --plan'
     [[ $plan_catalog == false || $plan_output == json ]] || die '--catalog requires --json'
@@ -124,10 +134,16 @@ setup_main() {
   if [[ $mode == rollback ]]; then
     ((EUID == 0)) || die 'Run rollback through sudo or a root console'
     check_platform
-    [[ -f $state/pending ]] || die 'No pending transaction to restore'
-    transaction=$(cat "$state/pending")
-    [[ $transaction == "$state"/backups/apply.* && -f $transaction/rollback.sh ]] || die 'Invalid pending transaction'
-    /bin/bash "$transaction/rollback.sh"
+    [[ ! -e $state/confirming ]] || die 'Completion is unfinished; repeat the matching --confirm before rollback'
+    if [[ -f $state/pending ]]; then
+      transaction=$(cat "$state/pending")
+    elif [[ -f $state/last-apply ]]; then
+      transaction=$(cat "$state/last-apply")
+    else
+      die 'No pending or completed apply to restore'
+    fi
+    [[ $transaction == "$state"/backups/apply.* && -f $transaction/rollback.sh ]] || die 'Invalid rollback transaction'
+    /bin/bash "$transaction/rollback.sh" --manual
     # A retained transaction may be recovered after reboot, when the transient
     # timer no longer exists. The restored transaction no longer needs a watchdog.
     systemctl stop aska-bootstrap-rollback.timer 2>/dev/null || true
@@ -159,11 +175,15 @@ setup_main() {
     printf '\nActions:\n'
     printf '  - Upgrade/install selected official packages with pacman -Syu --needed.\n'
     modules_run plan
-    printf '  - Back up managed configuration; arm a 10-minute access rollback.\n'
-    printf '  - Lock the root password only after explicit access confirmation.\n'
+    printf '  - Back up managed configuration; retain the latest apply for manual rollback.\n'
+    if [[ $require_confirmation == true ]]; then
+      printf '  - Arm a 10-minute rollback; lock the root password after --confirm.\n'
+    else
+      printf '  - Finish after verification and lock the root password; no confirmation timer.\n'
+    fi
     printf '  - Leave other users, homes, passwords, and sudo grants untouched.\n'
     if [[ -f $state/accounts ]]; then
-      printf '  - Retire the earlier accounts-preset marker on confirmation.\n'
+      printf '  - Retire the earlier accounts-preset marker on completion.\n'
     fi
     printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'
     printf 'Package upgrades/dependencies are resolved at apply; this preview is not a version lock.\n'
@@ -200,11 +220,12 @@ setup_main() {
     confirm) confirm_transaction; exit 0 ;;
     verify)
       verify_setup
-      [[ $(passwd -S root | awk '{print $2}') == L ]] || die 'Root password is not locked; complete access confirmation'
+      [[ ! -e $state/pending && ! -e $state/confirming ]] || die 'Setup is unfinished; complete or roll back the pending apply'
+      [[ $(passwd -S root | awk '{print $2}') == L ]] || die 'Root password is not locked; complete setup first'
       exit 0 ;;
   esac
   [[ ! -e $state/confirming ]] || die 'Confirmation is unfinished; repeat the matching --confirm before applying again'
-  [[ ! -e $state/pending ]] || die 'An apply is pending; confirm it or run --rollback'
+  [[ ! -e $state/pending ]] || die 'An apply is pending; finish it with --confirm or run --rollback'
   root_preflight
   pacman -Syu --needed "${packages[@]}"
   # Download/verification/packaging can take longer than the access rollback window.
@@ -214,8 +235,15 @@ setup_main() {
   begin_transaction
   modules_run configure
   verify_setup
+  if [[ $require_confirmation == false ]]; then
+    finish_transaction
+  fi
   trap - EXIT
   printf '\nApply completed. Backup: %s\n' "$transaction"
-  printf 'Within 10 minutes, test a NEW login as %s (SSH when selected, otherwise local) and password-protected sudo.\n' "$admin_user"
-  printf 'Then repeat the same preset/admin/source arguments with --confirm BEFORE rebooting.\n'
+  if [[ $require_confirmation == true ]]; then
+    printf 'Within 10 minutes, test a NEW login as %s (SSH when selected, otherwise local) and password-protected sudo.\n' "$admin_user"
+    printf 'Then repeat the same preset/user/source arguments with --confirm BEFORE rebooting.\n'
+  else
+    printf 'Installation complete. No confirmation is needed. Use --rollback to restore the previous managed configuration.\n'
+  fi
 }
