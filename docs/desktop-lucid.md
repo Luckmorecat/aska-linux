@@ -42,7 +42,9 @@ all registered names and aliases. The generic selector replaces the former
 
 Aska pins Lucid v1.21 at commit
 `d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00`. The reviewed recipe in
-`packages/lucid/PKGBUILD` checks the source archive SHA256 before extracting it.
+`packages/lucid/release.json` records its version, package revision (`1.21-2`),
+commit, archive SHA256 and migration schema. The recipe in
+`packages/lucid/PKGBUILD` verifies that archive before extracting it.
 It builds `aska-lucid` as a temporary locked system user, then asks pacman to
 install it. The runtime lives under `/usr/share/aska/lucid`. Official Arch
 packages supply Quickshell, Qt and the selected feature dependencies. There is
@@ -97,9 +99,27 @@ installed; edit the Aska Lua files for those compositor settings. Shell settings
 such as bar layout, themes, dock and idle behavior remain available in Lucid.
 
 Lucid's daily update check is off in Aska's initial preferences. Update the
-reviewed pin/recipe through Aska rather than the in-shell installer. System
-package changes do not overwrite the user's writable runtime; updating that
-copy requires a reviewed migration. This initial module targets new profiles.
+reviewed pin through a newer trusted Aska CLI bundle rather than the in-shell
+installer. `aska update --plan` inspects the installed runtime and managed profiles;
+`sudo aska update` installs the bundled target and migrates eligible profiles.
+The supported legacy origins are the reviewed v1.20.1 and v1.21 runtime baselines,
+with Aska Hyprland provenance and unchanged managed code. The v1.20.1 route also
+supports the genuine historical-source validation fixture; it does not imply
+that Aska previously shipped that version.
+
+Migration preserves settings, app pins and usage data, personal themes and
+wallpapers, and safe unknown data. It records runtime identity, schema and baseline
+hashes, stages and validates a replacement, and retains private backups under
+`~/.config/.aska-lucid-state/`. Managed executable changes, unknown added code,
+symlinks and unsafe ownership require review before replacement. Never change
+only `ASKA_COMMIT` to force a profile to match.
+
+A running Lucid session or affected application defers activation, while the
+package can already be updated. Close affected apps, log out and log back in;
+the trusted before-start lifecycle completes migration before the new session.
+If activation was interrupted, the matching trusted bundle recovers forward
+from its journal. Keep the reported backup and journal paths and resolve any
+named conflict before retrying. See [update recovery](maintenance-recovery.md#update-results-and-recovery).
 
 ## Conflict policy and recovery
 

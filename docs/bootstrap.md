@@ -8,6 +8,9 @@ the Lucid alternative. `--desktop niri` and `--desktop niri-noctalia` select
 complete Niri alternatives. It does not require the playground VM's hostname, disk
 layout, or installation markers.
 Physical machines are the target; the VM is a testing playground.
+After setup, use `aska update --plan` and `sudo aska update` for installed-component
+maintenance without repeating setup selections. See [the CLI guide](cli.md#update-installed-components)
+for coverage, trusted-bundle delivery and deferred Lucid activation.
 
 Every complete desktop includes [shared GNOME Keyring support](keyring.md).
 Password login unlocks the Login keyring, and normal user password changes

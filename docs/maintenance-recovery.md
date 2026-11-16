@@ -30,16 +30,18 @@ snapshots, encryption, and Secure Boot are not implemented by this milestone.
 Finish or roll back an in-progress setup, then install a newer trusted artifact
 with `sudo pacman -U /path/to/new-aska-cli-package`. Package upgrades replace
 CLI code/resources without applying configuration or changing private state.
-Keep the same selection for verification; changed templates may need a reviewed
-reapply. See [CLI versions and builds](cli.md#cli-versions-and-upgrades).
-`aska update` is not implemented.
+Run `sudo aska update` afterward to refresh supported installed components and
+managed session/helpers. Keep the same setup selection for verification; broader
+template changes may need a reviewed reapply. See
+[CLI versions and builds](cli.md#cli-versions-and-upgrades).
 
 ## Update and install applications
 
 1. Read [Arch news](https://archlinux.org/news/) for required manual actions.
 2. Finish or roll back any pending Aska setup before updating or rebooting.
 3. Check free space with `df -h / /boot /home`; make a current backup.
-4. Run `sudo pacman -Syu`, read the proposed transaction, and let it finish.
+4. Preview with `aska update --plan`, then run `sudo aska update`, read the
+   proposed full pacman transaction, and let it finish.
    Resolve errors before installing anything else. Review `.pacnew`/`.pacsave`
    files rather than overwriting your settings blindly.
 5. Reboot after kernel/system updates, then check login, sudo, networking,
@@ -49,10 +51,19 @@ Use full upgrades; do not refresh package databases with `pacman -Sy` alone.
 To add an application, for example Firefox, use `sudo pacman -Syu firefox`.
 The base does not prescribe a browser, file manager, development tools, or games.
 The `hyprland-waybar` and `lucid` desktops include Google Chrome downloaded
-directly from Google and verified against Google-signed repository metadata. `pacman -Syu` does not
-update it: after confirming any pending setup, run
-`sudo bash /usr/lib/aska/scripts/install-google-chrome.sh` with the CLI package installed to verify,
-package, and install its current version, then relaunch the browser.
+directly from Google and verified against Google-signed repository metadata.
+The unified update maintains installed Chrome and the bundled reviewed Lucid
+package, refreshes managed session helpers, and migrates eligible user profiles.
+It skips optional components that are absent. Other foreign packages are listed
+without a provider. The CLI and future reviewed Lucid releases require manually
+installing a newer trusted CLI artifact; there is no signed Aska repository.
+
+The standalone `sudo bash /usr/lib/aska/scripts/install-google-chrome.sh` and
+`sudo bash /usr/lib/aska/scripts/install-lucid.sh` remain available for initial
+installation or focused maintenance. `pacman -Syu` alone does not discover those
+external releases. Relaunch Chrome after its update. Close affected Lucid apps
+and log out/in if profile activation was deferred; package success alone does
+not mean every user's profile is active.
 Minimal `hyprland` does not select a browser or manage browser defaults.
 See [Arch maintenance](https://wiki.archlinux.org/title/System_maintenance) and
 [the pacman manual](https://man.archlinux.org/man/pacman.8.en).
@@ -75,6 +86,42 @@ Omit `vm` on physical hardware; include `ssh` and its source if selected.
 Inside Hyprland, run `hyprctl configerrors`. Inspect errors with
 `journalctl -b -p err` and `journalctl --user -b`. Network connections can be
 managed with `nmtui`; actual Wi-Fi and suspend require hardware testing.
+
+## Update results and recovery
+
+Inspect the last run as root:
+
+```sh
+sudo cat /var/lib/aska/updates/latest.json
+```
+
+Retained per-run records distinguish preflight, system packages, Chrome, Lucid,
+managed helper refresh and individual profile activation. A deferred result is
+successful package maintenance with unfinished user activation; it is not full
+profile success. Login completion is recorded in that user's journal, not written
+back into the earlier global result. A repeat update reinspects actual state and
+skips current optional payloads/builds.
+
+Each managed user's `~/.config/.aska-lucid-state/journal.json` records activation
+progress; private transaction directories beside it hold staged files and backups.
+Keep those files private and retain them until recovery is verified. An interrupted
+activation requires the matching trusted bundle and stopped affected applications
+so it can recover forward. Do not remove state or change identity markers to hide
+a conflict.
+
+For modified managed code or a helper conflict, preserve the named file, compare
+it with the known original, and reconcile it deliberately. Restore a trusted
+baseline only after preserving any wanted customization, then rerun
+`sudo aska update` or retry login for deferred profile activation. Unsupported
+profiles need manual review. If pacman failed, resolve its actual error before
+rerunning; never delete its lock while another package operation owns it.
+
+The updater shares setup's operation lock and refuses pending/confirming setup.
+Finish matching confirmation or use setup recovery first. A failed update can
+leave successful package transactions installed; its result records that partial
+success. Setup's saved rollback restores captured configuration/service state,
+**not package versions or a Lucid migration**. Use your separate backup/recovery
+plan if you need to restore an entire system.
 
 ## Recover when the desktop fails
 

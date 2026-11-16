@@ -13,7 +13,7 @@ QEMU/KVM guests, and physical hardware validation is still pending.
 
 Install and boot Arch first, with working networking and your chosen disk
 layout, bootloader, kernel, and hardware support. Install a trusted prebuilt
-`aska-cli` package with `pacman -U /path/to/aska-cli-0.1.0-1-x86_64.pkg.tar.zst`
+`aska-cli` package with `pacman -U /path/to/aska-cli-0.2.0-1-x86_64.pkg.tar.zst`
 from a root console. The command then works from any directory without a source
 checkout. See [package installation, versions and local builds](docs/cli.md);
 no public download channel or package repository is published yet.
@@ -131,8 +131,11 @@ confirming if you selected `--require-confirmation`; see
 
 Selections are additive on repeat runs: omitting a preset does not uninstall
 its packages or disable its services. Keep using the previously confirmed
-primary account. Chrome has a separate verified-download update procedure;
-see [application updates](docs/maintenance-recovery.md#update-and-install-applications).
+primary account. Preview maintenance with `aska update --plan`, then run
+`sudo aska update` for a full system upgrade plus installed Chrome, reviewed
+Lucid and managed session helpers. Active Lucid profiles wait for a safe login;
+new CLI/reviewed Lucid targets require a newer trusted CLI artifact. See
+[application updates](docs/maintenance-recovery.md#update-and-install-applications).
 
 ## Inspect selections
 
@@ -159,6 +162,7 @@ The [VM validation records](vm/docs/) document the tested source snapshots,
 package versions, results, and limits. They cover fresh installation, setup and
 confirmation, rollback, desktop login and locking, virtual audio, screen sharing,
 and cold boot. Recent records include
+[real old Chrome/Lucid upgrades and migration recovery](vm/docs/update-validation.md),
 [the installed CLI package, version upgrades and recovery](vm/docs/cli-package-validation.md),
 [Niri/Noctalia](vm/docs/niri-validation.md),
 [gaming](vm/docs/gaming-validation.md), and

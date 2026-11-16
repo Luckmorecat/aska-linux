@@ -18,7 +18,7 @@ needed so the running kernel has its installed modules. Then install the actual
 artifact (replace the illustrative path):
 
 ```sh
-pacman -U /path/to/aska-cli-0.1.0-1-x86_64.pkg.tar.zst
+pacman -U /path/to/aska-cli-0.2.0-1-x86_64.pkg.tar.zst
 aska --version
 aska --help
 ```
@@ -52,8 +52,8 @@ sudo aska verify --user alex --desktop lucid --preset security
 `aska verify` is an alias for `aska setup --verify`. Repeat the same user,
 desktop/presets and SSH source for verification. A regular user's invocation
 defaults to that user; sudo defaults to its invoking user. Root must supply
-`--user` (or the compatibility alias `--admin`). No command selects saved
-presets implicitly.
+`--user` (or the compatibility alias `--admin`). Setup and verification do not select saved
+presets implicitly; update discovers installed components without setup selections.
 
 Use `--preset base` for a setup without a desktop. Add `vm` only for a VM;
 choose `hardware-amd`/`hardware-nvidia` explicitly for relevant physical hardware.
@@ -108,19 +108,80 @@ If completion was interrupted, repeat the matching `--confirm` first.
 ## CLI versions and upgrades
 
 `VERSION` is the CLI's MAJOR.MINOR.PATCH release; `aska --version` reports it.
-`pacman -Q aska-cli` also reports the package revision (for example `0.1.0-1`).
+`pacman -Q aska-cli` also reports the package revision (for example `0.2.0-1`).
 Bump the CLI release when shipped behavior/resources change and bump the package
 revision for packaging-only corrections. Build metadata and per-source hashes
 are installed at `/usr/share/doc/aska-cli/build-info.json`, including the source
 commit and whether the source checkout was dirty when the snapshot was made.
 
 Install a newer trusted artifact with `sudo pacman -U /path/to/new-package`.
-Finish or roll back any in-progress setup before upgrading. Package upgrades
-replace the tool/resources without applying configuration or changing saved
-state, session helpers or personal files. Verification compares against the
-new bundle; resource differences may require a reviewed setup reapply.
-A future pacman repository can deliver these upgrades through `pacman -Syu`.
-`aska update` is not implemented; it fails without running setup.
+Finish or roll back any in-progress setup before upgrading. Installing the CLI
+replaces package-owned code/resources without applying configuration or changing
+personal files. Then use `sudo aska update` to refresh supported installed
+components and narrowly managed session/helper copies. Broader template changes
+still need a reviewed setup reapply. A future signed pacman repository could
+deliver CLI artifacts through the system upgrade; none is published today.
+
+## Update installed components
+
+```sh
+aska update --plan
+aska update --plan --json
+sudo aska update
+```
+
+The plan is local, read-only and available without sudo. It reports installed
+components, the bundled Lucid target, managed-helper/profile eligibility and
+foreign packages without a provider. It does not fetch Google targets, refresh
+pacman's databases, create update state or change profiles. Private setup state
+and other users' profiles can be reported as unknown; root apply checks them.
+A plan is not a claim that every package is current.
+
+Apply requires an interactive terminal. It takes the shared Aska operation lock,
+refuses unfinished setup and an existing pacman lock, authenticates needed
+sources and checks profile/helper conflicts and available space before package
+changes. It performs one full `pacman -Syu` with normal confirmation, then updates
+only installed supported optional packages. It does not select presets, add an
+absent Chrome/Lucid, reapply account/firewall policy, log users out or reboot.
+
+| Component | Update source and limit |
+| --- | --- |
+| Repository packages | Full pacman system upgrade using configured repositories |
+| Installed `google-chrome` | Google stable metadata, pinned signing key, freshness and SHA256 checks; compatible non-Aska packages can be adopted |
+| Installed `aska-lucid` | Reviewed target in this CLI bundle: currently v1.21, package `1.21-2`; no arbitrary upstream installer |
+| `aska-cli` and future Lucid targets | Obtain a newer trusted CLI artifact manually; no Aska repository/release service exists |
+| Other foreign/local packages | Listed without an Aska update provider; maintain them separately |
+
+Current/newer Chrome skips its payload and build; current Lucid skips its source
+and build. Neither is silently downgraded. A Lucid runtime newer than the bundle
+requires a matching/newer trusted CLI. Package revision and runtime content are
+part of the Lucid identity. An update uses a frozen trusted bundle throughout;
+if pacman replaces the CLI, rerun afterward to use its newer reviewed targets.
+The standalone installers still support initial installation.
+
+Managed Lucid profiles migrate as their owners, preserving settings, pins,
+themes, wallpaper references and safe personal data. Modified managed code,
+unsafe paths and unsupported origins block replacement with path-specific
+conflicts. If Lucid or an affected application is running, package installation
+can finish with profile activation explicitly deferred. Close those applications,
+log out and log in to activate the profile before the desktop starts. Each eligible
+account is handled separately; one user's result does not imply another's success.
+
+Root can read `/var/lib/aska/updates/latest.json` and the retained per-run JSON
+records for package, helper and per-user outcomes. Each user's migration journal
+is `~/.config/.aska-lucid-state/journal.json`; private transaction directories
+there retain runtime/support backups. The global record describes that run and
+does not change when a later login completes activation. A new plan or repeat
+update inspects the current profile state.
+
+On failure, preserve the named conflicting file and review its origin. Restore
+only an understood managed file from its known original or trusted baseline;
+do not forge a marker, delete the journal or overwrite personal code to bypass
+admission. After resolving the conflict, rerun `sudo aska update`. Interrupted
+profile activation recovers forward with its matching trusted bundle, after
+affected applications stop. Retain journals/backups for diagnosis; there is no
+automatic package rollback. See [maintenance and recovery](maintenance-recovery.md).
+Relaunch Chrome and reboot when system changes require it.
 
 ## Build and inspect locally
 
@@ -130,9 +191,9 @@ As an unprivileged maintainer with Arch packaging tools and Python:
 python scripts/package-cli.py prepare .local/cli-build
 cd .local/cli-build
 makepkg --cleanbuild --clean
-pacman -Qip aska-cli-0.1.0-1-x86_64.pkg.tar.zst
-pacman -Qlp aska-cli-0.1.0-1-x86_64.pkg.tar.zst
-sha256sum aska-cli-0.1.0-1-x86_64.pkg.tar.zst
+pacman -Qip aska-cli-0.2.0-1-x86_64.pkg.tar.zst
+pacman -Qlp aska-cli-0.2.0-1-x86_64.pkg.tar.zst
+sha256sum aska-cli-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Use an empty build directory for each preparation; `--pkgrel N` selects the
@@ -153,4 +214,5 @@ Checkout entry points remain supported: `./setup.sh`, `./aska setup`, and
 `scripts/setup-security.sh` with their existing options. The special-package
 maintenance scripts remain available in the checkout and at
 `/usr/lib/aska/scripts/install-google-chrome.sh` and `install-lucid.sh` after
-installation; they retain their existing behavior and are not a unified updater.
+installation; they remain usable independently, including to install an absent application.
+Routine maintenance of installed components uses `sudo aska update`.
