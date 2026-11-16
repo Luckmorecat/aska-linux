@@ -15,8 +15,6 @@ hyprsunset
 brightnessctl
 upower
 networkmanager
-bluez
-bluez-utils
 libnotify
 libpulse
 playerctl

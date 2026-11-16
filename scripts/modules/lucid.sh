@@ -4,7 +4,7 @@ module_lucid_plan() {
   printf '  - Select Lucid v1.21 (pinned commit and SHA256); package it without running its installer.\n'
   printf '  - Let Lucid own the bar, notifications, launcher, lock and authentication agent.\n'
   printf '  - Keep greetd, audio and portal configuration; seed private Lucid files at first login.\n'
-  printf '  - Enable the BlueZ backend, loading Bluetooth support even without an adapter.\n'
+  printf '  - Start the shared BlueZ backend even without an adapter for Lucid device queries.\n'
   printf '  - Reject competing desktop packages; no automatic removal or desktop migration.\n'
 }
 module_lucid_sources() {
@@ -40,9 +40,6 @@ module_lucid_preflight() {
       module_desktop_shell_preflight lucid
       files=$(module_lucid_extra_files)
       module_config_check_files "$files"
-      local status
-      status=$(systemctl is-enabled bluetooth.service 2>/dev/null || true)
-      [[ $status != masked && $status != masked-runtime ]] || die 'Review masked Bluetooth service before selecting Lucid'
       if [[ ! -f /etc/aska/desktop-shell ]]; then
         module_lucid_retained_profile
       fi
@@ -59,7 +56,6 @@ module_lucid_backup() {
   module_desktop_shell_backup lucid
   files=$(module_lucid_extra_files)
   while IFS= read -r file; do save_file "$file"; done <<< "$files"
-  save_service bluetooth
   save_recovery before-service module_lucid_restore_units
 }
 module_lucid_restore_units() {
@@ -80,7 +76,7 @@ module_lucid_configure() {
   # Without the core module, BlueZ's unit is skipped in VMs with no adapter,
   # leaving upstream bluetoothctl polling processes waiting indefinitely.
   modprobe bluetooth
-  systemctl enable --now bluetooth.service
+  systemctl start bluetooth.service
   module_desktop_shell_configure lucid
 }
 module_lucid_verify() {
@@ -94,7 +90,6 @@ module_lucid_verify() {
   [[ ! -L /etc/modules-load.d/aska-lucid.conf && $(stat -c '%u:%a' /etc/modules-load.d/aska-lucid.conf) == 0:644 && $(cat /etc/modules-load.d/aska-lucid.conf) == bluetooth ]] || die 'Lucid Bluetooth module configuration differs'
   [[ ! -L /etc/systemd/system/greetd.service.d/50-aska-lucid.conf && $(stat -c '%u:%a' /etc/systemd/system/greetd.service.d/50-aska-lucid.conf) == 0:644 ]] || die 'Lucid login dependency permissions differ'
   cmp -s "$project_dir/config/systemd/greetd-lucid.conf" /etc/systemd/system/greetd.service.d/50-aska-lucid.conf || die 'Lucid login dependency differs'
-  systemctl is-enabled bluetooth.service
   systemctl is-active bluetooth.service
   pacman -Qkk aska-lucid
 }

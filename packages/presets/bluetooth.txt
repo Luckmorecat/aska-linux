@@ -1,0 +1,3 @@
+# Shared Bluetooth backend and command-line pairing tools.
+bluez
+bluez-utils

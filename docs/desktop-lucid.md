@@ -79,9 +79,11 @@ graphical session. Super+D toggles Lucid's launcher; Super+L locks through
 Lucid, and Super+E opens Lumen. Other shortcuts match the [shared desktop](desktop-hyprland.md).
 Lucid uses the distribution's login PAM service for password unlocking.
 
-The module enables BlueZ and loads the kernel's Bluetooth core at boot, even
-without an adapter. A managed greetd dependency starts the backend at login
-even when no hardware activates `bluetooth.target`. This lets Lucid's device queries finish promptly in VMs;
+The shared `bluetooth` module in `desktop-core` installs BlueZ and enables its
+service for every desktop. Lucid additionally loads the kernel's Bluetooth core
+at boot and starts BlueZ even without an adapter. A managed greetd dependency
+starts the backend at login even when no hardware activates `bluetooth.target`.
+This lets Lucid's device queries finish promptly in VMs;
 actual pairing and radio operation require physical-hardware testing. Bluetooth
 service state, the module-load file, login dependency and onboarding hook
 participate in configuration rollback.

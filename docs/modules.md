@@ -88,7 +88,8 @@ and `noctalia` provide `desktop-shell`. Exactly one provider of each capability
 is required for a desktop selection.
 `module_requires` declares shared implementation and context dependencies: SSH
 and desktop need admin first. Each compositor needs desktop; its profiles also
-need that compositor first (Lucid uses admin context). A prerequisite must be
+need that compositor first (Lucid uses admin context and requires Bluetooth
+before its adapter-free startup workaround). A prerequisite must be
 selected earlier in resolved order. Niri providers never load Hyprland code.
 The separate
 `module_package_conflicts` registry lists packages rejected during read-only
@@ -97,10 +98,16 @@ checks repeat after installation and under the state lock. The Lucid package
 also declares its competing tools in pacman `conflicts`. Aska does not uninstall
 packages to resolve a conflict.
 
-`desktop-core` composes base, the compositor-neutral `desktop` module and
-`packages/presets/desktop-common.txt` (password login, terminal, audio, fonts and
-shared tools). `desktop` owns greetd, graphical administrator identity, boot/login
-recovery and `/usr/local/lib/aska/session.sh`. Compositor modules own their
+`desktop-core` composes base, the compositor-neutral `desktop` and `bluetooth`
+modules and `packages/presets/desktop-common.txt` (password login, terminal, audio,
+fonts and shared tools). `desktop` owns greetd, graphical administrator identity, boot/login
+recovery and `/usr/local/lib/aska/session.sh`. `bluetooth` selects BlueZ and
+`bluetoothctl` through `packages/presets/bluetooth.txt`; it owns the masked-service
+check, enablement, service-state backup and verification. Verification requires
+an active service only when `/sys/class/bluetooth` exists, matching BlueZ's
+startup condition, and rejects a failed service even if that path is absent.
+Desktop shells own their Bluetooth interfaces; Lucid retains
+`bluez-obex` for file transfers. Compositor modules own their
 launcher, configuration, version requirements and portal backend packages/config.
 The selected shell owns its overlay, desktop selection
 marker and startup. All files/services are backed up before either configures
@@ -112,7 +119,10 @@ files and run an optional managed `/etc/aska/session-before-start` executable.
 It then executes `start-hyprland` or `niri-session` for the selected compositor.
 An installed hook must succeed before the compositor starts. Lucid owns its
 hook, launcher, Bluetooth module-load file and greetd dependency, including
-their source validation, managed-path checks, backup and verification.
+their source validation, managed-path checks, backup and verification. It loads
+the Bluetooth core and explicitly starts BlueZ after the shared module has
+enabled it, so device queries finish even without an adapter. Lucid also verifies
+that BlueZ is active in that case.
 Each desktop owner declares its complete required source inputs and checks
 enumeration before package mutation. Backup, configuration and verification
 repeat those checks; missing or incomplete starter trees never count as an

@@ -121,7 +121,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         result = self.resolve("desktop-hyprland", "security", "vm", "desktop-hyprland")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("presets=base desktop-core hyprland-core desktop-hyprland security vm\n", result.stdout)
-        self.assertIn("steps=admin desktop hyprland-core chrome waybar firewall guest-agent\n", result.stdout)
+        self.assertIn("steps=admin desktop bluetooth hyprland-core chrome waybar firewall guest-agent\n", result.stdout)
         package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
         packages = package_line.removeprefix("packages=").split()
         self.assertEqual(packages.count("greetd"), 1)
@@ -172,7 +172,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         self.assertEqual(len(packages), len(set(packages)))
         self.assertIn("mesa", packages)
         self.assertIn("nvidia-open", packages)
-        self.assertIn("steps=admin multilib hardware-amd hardware-nvidia desktop hyprland-core chrome waybar\n", result.stdout)
+        self.assertIn("steps=admin multilib hardware-amd hardware-nvidia desktop bluetooth hyprland-core chrome waybar\n", result.stdout)
 
     def test_nvidia_cli_checks_kernel_before_account_or_package_changes(self):
         shutil.copytree(PROJECT / "scripts", self.root / "scripts")

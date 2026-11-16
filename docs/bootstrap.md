@@ -63,6 +63,12 @@ See [preset-list VM validation](../vm/docs/preset-list-validation.md) for the
 clean Arch apply, confirmation, rollback and cold-boot checks.
 The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 
+All desktop selections include the shared Bluetooth module: `bluez`, `bluez-utils`
+and an enabled `bluetooth.service`. Use `bluetoothctl` for pairing when the desktop
+has no graphical manager. BlueZ may remain inactive without the kernel Bluetooth
+subsystem; physical devices still need appropriate firmware. Lucid additionally
+starts BlueZ without an adapter for its device queries.
+
 With no preset arguments, the default desktop is selected from the registry
 (currently `hyprland-waybar` through `desktop-hyprland`). Explicit presets replace
 that default selection, so `--preset base` remains a minimal system without a desktop.

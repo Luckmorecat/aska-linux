@@ -91,8 +91,10 @@ The five complete choices are:
 | `niri` | Minimal Niri, Swaylock/Swayidle and MATE authentication | Optional |
 | `niri-noctalia` | Niri and native Noctalia | Optional |
 
-All share password login, terminal and audio. Each compositor owns its session
-and portals. See [the Niri guide](docs/desktop-niri.md) for both new alternatives.
+All share password login, terminal, audio and the BlueZ Bluetooth backend, with
+`bluetoothctl` available for pairing even without a graphical Bluetooth manager.
+Each desktop can provide its own Bluetooth interface. Each compositor owns its
+session and portals. See [the Niri guide](docs/desktop-niri.md) for both new alternatives.
 The minimal profiles add no bar, launcher or notification shell. Chrome is an
 independent module: add `--preset chrome` to base or any desktop, for example
 `./setup.sh --desktop niri-noctalia --preset chrome --plan`. Waybar and Lucid

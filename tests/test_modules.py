@@ -43,6 +43,8 @@ declare -A preset_seen=() package_seen=() step_seen=()
         hooks = '\n'.join(f'module_waybar_{phase}() {{ :; }}'
                           for phase in ['plan', 'preflight', 'backup', 'configure', 'verify'])
         (self.root / 'scripts/modules/waybar.sh').write_text(hooks)
+        (self.root / 'scripts/modules/bluetooth.sh').write_text(
+            hooks.replace('module_waybar_', 'module_bluetooth_'))
         (self.root / 'scripts/modules/hyprland-core.sh').write_text(
             hooks.replace('module_waybar_', 'module_hyprland_core_'))
         hooks = '\n'.join(f'module_chrome_{phase}() {{ :; }}'
@@ -177,6 +179,9 @@ module_desktop_configure() { record configure-desktop; }
 module_desktop_verify() { record verify-desktop; }
 ''')
             # This test isolates the runner's phase ordering from compositor/shell IO.
+            with (root / 'scripts/modules/bluetooth.sh').open('a') as script:
+                for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
+                    script.write(f'\nmodule_bluetooth_{phase}() {{ :; }}\n')
             with (root / 'scripts/modules/hyprland-core.sh').open('a') as script:
                 for phase in ['plan', 'preflight', 'backup', 'configure', 'verify']:
                     script.write(f'\nmodule_hyprland_core_{phase}() {{ :; }}\n')
@@ -310,6 +315,8 @@ module_sample_tool_verify() { record verify-sample; }
         cases = [
             ('step admin\nstep waybar\n', 'waybar requires module desktop'),
             ('step admin\nstep lucid\nstep desktop\n', 'desktop must precede module lucid'),
+            ('step admin\nstep desktop\nstep hyprland-core\nstep lucid\n', 'lucid requires module bluetooth'),
+            ('step admin\nstep desktop\nstep hyprland-core\nstep lucid\nstep bluetooth\n', 'bluetooth must precede module lucid'),
             ('step ssh\n', 'ssh requires module admin'),
             ('step desktop\nstep admin\nstep waybar\n', 'admin must precede module desktop'),
         ]

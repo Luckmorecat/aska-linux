@@ -120,7 +120,7 @@ class LucidSeedTests(unittest.TestCase):
         (project / 'scripts/lib').mkdir()
         (project / 'scripts/lib/config-files.sh').write_text(
             (PROJECT / 'scripts/lib/config-files.sh').read_text().replace('/$file', '${TEST_SYSTEM}/$file'))
-        for name in ['desktop', 'hyprland-core', 'lucid']:
+        for name in ['desktop', 'bluetooth', 'hyprland-core', 'lucid']:
             code = (PROJECT / f'scripts/modules/{name}.sh').read_text()
             code = code.replace('/etc/', str(system / 'etc') + '/')
             code = code.replace('/usr/local/', str(system / 'usr/local') + '/')
@@ -145,7 +145,8 @@ class LucidSeedTests(unittest.TestCase):
         commands.mkdir()
         for name, body in {
             'systemctl': 'printf "%s\\n" "$*" >> "$TEST_SERVICES"\ncase $1 in get-default) echo multi-user.target;; is-enabled) echo disabled; exit 1;; is-active) echo inactive; exit 3;; esac\n',
-            'chown': ':\n', 'modprobe': ':\n', 'logger': ':\n',
+            'chown': ':\n', 'logger': ':\n',
+            'modprobe': 'printf "modprobe %s\\n" "$*" >> "$TEST_SERVICES"\n',
             'vercmp': 'echo 1\n',
             'start-hyprland': 'test -f "$HOME/.config/hypr/hyprland.lua" && test -f "$HOME/.config/quickshell/lucidprefs/prefs.json" || exit 9\necho session-started\n',
         }.items():
@@ -162,14 +163,15 @@ class LucidSeedTests(unittest.TestCase):
 set -euo pipefail
 project_dir=$1
 source "$project_dir/desktop.sh"
+source "$project_dir/bluetooth.sh"
 source "$project_dir/lucid.sh"
 source "$project_dir/hyprland-core.sh"
 declare -A module_exclusive=([hyprland-core]=desktop-compositor)
-steps=(desktop hyprland-core lucid)
+steps=(desktop bluetooth hyprland-core lucid)
 source "$project_dir/transaction.sh"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 modules_check_package_conflicts() { :; }
-modules_run() { "module_desktop_$1"; "module_hyprland_core_$1"; "module_lucid_$1"; }
+modules_run() { "module_desktop_$1"; "module_bluetooth_$1"; "module_hyprland_core_$1"; "module_lucid_$1"; }
 arm_rollback() { :; }
 pacman() { echo 'hyprland 0.57'; }
 state=$TEST_STATE
@@ -178,10 +180,12 @@ admin_home=$HOME
 ssh_source=
 selected_presets=(base hyprland-core lucid)
 mode=apply
+module_bluetooth_preflight privileged
 module_lucid_preflight privileged
 if [[ $2 == apply ]]; then
   begin_transaction
   module_desktop_configure
+  module_bluetooth_configure
   module_hyprland_core_configure
   module_lucid_configure
   module_hyprland_core_verify
@@ -201,6 +205,17 @@ fi
         managed_hook.unlink()
         result = run('apply')
         self.assertEqual(result.returncode, 0, result.stderr)
+        configured = services.read_text().splitlines()
+        self.assertEqual(configured.count('enable --now bluetooth.service'), 1)
+        self.assertLess(configured.index('enable --now bluetooth.service'),
+                        configured.index('modprobe bluetooth'))
+        self.assertLess(configured.index('modprobe bluetooth'),
+                        configured.index('start bluetooth.service'))
+        self.assertLess(configured.index('start bluetooth.service'),
+                        configured.index('enable --now greetd.service'))
+        backup = Path((state / 'pending').read_text().strip())
+        self.assertEqual((backup / 'services').read_text().splitlines().count(
+            'bluetooth disabled inactive'), 1)
         # Variant onboarding failure must stop the actual selected login path.
         overrides = self.config / 'lucid/aska-prefs.json'
         overrides.write_text('invalid JSON')
