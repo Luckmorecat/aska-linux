@@ -7,6 +7,8 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 [[ -f /etc/arch-release && $(uname -m) == x86_64 ]] || die 'Requires x86-64 Arch Linux'
 [[ -t 0 && -t 1 ]] || die 'Run in a terminal to review the package transaction'
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$project_dir/scripts/lib/config-files.sh"
+module_config_require_source "$project_dir/packages/lucid/PKGBUILD"
 build_dir=$(mktemp -d /var/tmp/aska-lucid.XXXXXXXX)
 build_user=aska-lucid-$$
 created_user=false

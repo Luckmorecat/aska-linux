@@ -12,19 +12,21 @@ QEMU/KVM guests, and physical hardware validation is still pending.
 ## Get started
 
 Install and boot Arch first, with working networking and your chosen disk
-layout, bootloader, kernel, and hardware support. Copy the complete repository
-to the target machine, excluding machine-local `.local/` files and credentials.
-`setup.sh` configures the installed system; physical-machine disk preparation
-and OS installation are separate. Applying to an existing Omarchy installation
-is refused.
+layout, bootloader, kernel, and hardware support. Install a trusted prebuilt
+`aska-cli` package with `pacman -U /path/to/aska-cli-0.1.0-1-x86_64.pkg.tar.zst`
+from a root console. The command then works from any directory without a source
+checkout. See [package installation, versions and local builds](docs/cli.md);
+no public download channel or package repository is published yet.
+Physical-machine disk preparation and OS installation are separate. Applying
+to an existing Omarchy installation is refused.
 
 Use the [bootstrap guide](docs/bootstrap.md) for prerequisites and the full
 workflow. For a local Hyprland/Waybar desktop with a firewall, open a text
-console such as **Ctrl+Alt+F2** and run from the repository:
+console such as **Ctrl+Alt+F2** and run:
 
 ```sh
-./setup.sh --user alex --desktop hyprland-waybar --preset security --plan
-sudo ./setup.sh --user alex --desktop hyprland-waybar --preset security --apply
+aska setup --user alex --desktop hyprland-waybar --preset security --plan
+sudo aska setup --user alex --desktop hyprland-waybar --preset security --apply
 ```
 
 Replace `alex` with your primary account. Setup creates or reuses that account;
@@ -38,32 +40,35 @@ configuration before changing it. By default, it finishes after verification
 and locks the root password; no separate confirmation is required.
 
 After apply, test a new password login and password-protected sudo with
-`sudo -k` followed by `sudo -v`. After reboot, return to the repository and
-verify the same selection:
+`sudo -k` followed by `sudo -v`. After reboot, verify the same selection:
 
 ```sh
-sudo ./setup.sh --user alex --desktop hyprland-waybar --preset security --verify
+sudo aska setup --user alex --desktop hyprland-waybar --preset security --verify
 ```
 
 For a ten-minute automatic rollback window, add `--require-confirmation` to
 the apply (and optionally its ordinary preview):
 
 ```sh
-sudo ./setup.sh --user alex --desktop hyprland-waybar --preset security --apply --require-confirmation
-# Test a new password login and sudo, then return to the repository.
-sudo ./setup.sh --user alex --desktop hyprland-waybar --preset security --confirm
+sudo aska setup --user alex --desktop hyprland-waybar --preset security --apply --require-confirmation
+# Test a new password login and sudo before confirming.
+sudo aska setup --user alex --desktop hyprland-waybar --preset security --confirm
 ```
 
 In this mode, confirm within ten minutes and before rebooting, using the same
 user, desktop, presets, and SSH source arguments. Confirmation cancels the
 rollback timer and locks the root password. The timer does not survive reboot.
 
-Use `sudo ./setup.sh --rollback` to restore a pending setup or the latest
+Use `sudo aska setup --rollback` to restore a pending setup or the latest
 completed apply, including after reboot. Rollback restores managed configuration
 and service state, retaining the primary user's sudo access after a completed
 apply. It does not undo package upgrades, remove created accounts, or reset
 personal desktop files. See
 [maintenance and recovery](docs/maintenance-recovery.md) for updates and repair.
+
+The checkout entry points `./aska setup` and `./setup.sh` remain supported
+with the same setup options. `aska --version` reports the CLI release; future
+CLI artifacts are installed with pacman without rerunning setup.
 
 ## Choose a desktop
 
@@ -82,7 +87,7 @@ locking, graphical authentication, BlueZ Bluetooth support, and
 for pairing when there is no graphical Bluetooth manager. The minimal profiles
 include no bar, launcher, or notification shell.
 
-With no selection options, `./setup.sh` previews `hyprland-waybar`. Explicit
+With no selection options, `aska setup` previews `hyprland-waybar`. Explicit
 presets replace that default selection: `--preset base` selects administration
 only, and `--preset game` does not add a desktop. Use `--desktop NAME` alongside
 optional presets when you want both. `--preset desktop-hyprland` is the preset
@@ -112,9 +117,9 @@ For gaming or either GPU preset, [enable multilib first](docs/gaming.md#enable-m
 GPU and gaming presets are independent of the desktop. For example:
 
 ```sh
-./setup.sh --user alex --desktop niri-noctalia --preset game hardware-amd security --plan
-./setup.sh --user alex --desktop niri --preset chrome vm security --plan
-./setup.sh --user alex --preset base --plan
+aska setup --user alex --desktop niri-noctalia --preset game hardware-amd security --plan
+aska setup --user alex --desktop niri --preset chrome vm security --plan
+aska setup --user alex --preset base --plan
 ```
 
 Local setup needs no SSH key. For remote access, select `ssh` and supply
@@ -135,11 +140,11 @@ List the registered choices or inspect package origins and declared conflicts
 without running host/account checks or changing the system:
 
 ```sh
-./setup.sh --list-desktops
-./setup.sh --list-presets
-./setup.sh --plan --explain --desktop niri-noctalia --preset game hardware-amd
-./setup.sh --plan --json --desktop lucid > selection.json
-./setup.sh --catalog --json > catalog.json
+aska setup --list-desktops
+aska setup --list-presets
+aska setup --plan --explain --desktop niri-noctalia --preset game hardware-amd
+aska setup --plan --json --desktop lucid > selection.json
+aska setup --catalog --json > catalog.json
 ```
 
 Add `--check-installed` to an explain or JSON report to read installed package
@@ -154,6 +159,7 @@ The [VM validation records](vm/docs/) document the tested source snapshots,
 package versions, results, and limits. They cover fresh installation, setup and
 confirmation, rollback, desktop login and locking, virtual audio, screen sharing,
 and cold boot. Recent records include
+[the installed CLI package, version upgrades and recovery](vm/docs/cli-package-validation.md),
 [Niri/Noctalia](vm/docs/niri-validation.md),
 [gaming](vm/docs/gaming-validation.md), and
 [keyring login, password changes, and persistence](vm/docs/keyring-validation.md).
@@ -172,7 +178,8 @@ python -m unittest discover -s tests -v
 
 ## Repository layout
 
-- `setup.sh`, `scripts/lib/` — installed-system entry point, selection, and setup lifecycle.
+- `aska`, `setup.sh`, `scripts/lib/` — CLI, compatibility entry point, selection, and setup lifecycle.
+- `VERSION`, `packaging/aska-cli/`, `scripts/package-cli.py` — versioned CLI package and snapshot/staging tools.
 - `presets/`, `packages/` — preset definitions, package manifests, and custom package recipes.
 - `scripts/modules/`, `scripts/session/`, `config/` — feature implementations, session launchers, and configuration templates. See [adding modules and desktops](docs/modules.md).
 - `docs/` — setup, desktop, hardware, gaming, credential storage, and recovery guides.

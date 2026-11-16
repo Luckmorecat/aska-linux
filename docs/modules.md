@@ -358,3 +358,18 @@ and renders all declared conflicts. Selected-package conflict checks are shared
 by selection validation and module preflight. Installed checks in reports are
 opt-in, read-only inventory checks; they do not replace repeated privileged
 preflight or module verification. See [report usage and schema](bootstrap.md#explaining-a-selection).
+
+## Installed CLI bundle
+
+`aska setup` dispatches to the same `setup_main` as checkout `setup.sh`;
+`aska verify` supplies `--verify` to that runner. Feature logic stays here in
+modules. The package preserves the runtime tree under `/usr/lib/aska` and links
+its `config`, `packages` and `presets` directories to package-owned data under
+`/usr/share/aska/cli`. Existing session destinations and saved recovery scripts
+remain unchanged. JSON source paths stay logical repository-relative paths.
+
+The packaging helper enumerates runtime resource types and checks the catalog
+against the bundle inventory. Include new resource types in
+`scripts/package-cli.py`; declare required special-installer inputs in the
+module source checks so a broken bundle fails before package/policy changes.
+See [building and inspecting the CLI package](cli.md#build-and-inspect-locally).

@@ -10,6 +10,11 @@ module_chrome_plan() {
   printf '  - Provide Google Chrome as the system fallback for web links and HTML; retain personal defaults.\n'
 }
 module_chrome_sources() {
+  local resource
+  for resource in scripts/install-google-chrome.sh scripts/lib/chrome_download.py \
+      packages/google-chrome.txt packages/google-chrome/PKGBUILD.in; do
+    module_config_require_source "$project_dir/$resource"
+  done
   module_config_source_files "$project_dir/config/chrome" mimeapps.list
 }
 module_chrome_preflight() {

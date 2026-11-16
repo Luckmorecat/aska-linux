@@ -114,6 +114,8 @@ class LucidSeedTests(unittest.TestCase):
         project = self.root / 'project'
         shutil.copytree(PROJECT / 'config', project / 'config')
         shutil.copytree(PROJECT / 'scripts/session', project / 'scripts/session')
+        shutil.copy(PROJECT / 'scripts/install-lucid.sh', project / 'scripts/install-lucid.sh')
+        shutil.copytree(PROJECT / 'packages/lucid', project / 'packages/lucid')
         (self.origin / 'ASKA_COMMIT').write_text('d1bcf8a69ddf76e8ed4be6bd4fc351b67ace3e00\n')
         # Redirect only system filesystem and command boundaries. Use the real
         # configure, backup, saved rollback, login seed and reapply preflight.

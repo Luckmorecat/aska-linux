@@ -1,0 +1,17 @@
+# Generated from an explicit local source snapshot by scripts/package-cli.py.
+pkgname=aska-cli
+pkgver=@VERSION@
+pkgrel=@PKGREL@
+pkgdesc='Aska setup, selection reports, verification and configuration recovery'
+arch=('x86_64')
+url='https://github.com/Luckmorecat/aska-linux'
+depends=('bash' 'coreutils' 'diffutils' 'findutils' 'gawk' 'grep' 'sed'
+         'util-linux' 'systemd' 'pacman' 'python' 'perl' 'shadow' 'glibc')
+options=('!strip' '!debug')
+source=("aska-cli-$pkgver.tar.gz")
+sha256sums=('@SOURCE_SHA256@')
+
+package() {
+  python "$srcdir/aska-cli-$pkgver/scripts/package-cli.py" stage \
+    "$srcdir/aska-cli-$pkgver" "$pkgdir"
+}

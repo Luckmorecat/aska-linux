@@ -8,6 +8,8 @@ module_lucid_plan() {
   printf '  - Reject competing desktop packages; no automatic removal or desktop migration.\n'
 }
 module_lucid_sources() {
+  module_config_require_source "$project_dir/scripts/install-lucid.sh"
+  module_config_require_source "$project_dir/packages/lucid/PKGBUILD"
   module_config_require_source "$project_dir/scripts/session/aska-lucid"
   module_config_require_source "$project_dir/scripts/session/aska-lucid-before-start"
   module_config_require_source "$project_dir/config/systemd/greetd-lucid.conf"

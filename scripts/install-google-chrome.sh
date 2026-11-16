@@ -8,6 +8,9 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 [[ -t 0 && -t 1 ]] || die 'Run in a terminal to review package transactions'
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
+source "$project_dir/scripts/lib/config-files.sh"
+module_config_require_source "$project_dir/scripts/lib/chrome_download.py"
+module_config_require_source "$project_dir/packages/google-chrome/PKGBUILD.in"
 source "$project_dir/scripts/lib/presets.sh"
 declare -a packages=()
 declare -A package_seen=()

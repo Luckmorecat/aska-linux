@@ -1,0 +1,12 @@
+#!/bin/bash
+# Resolve only this executable's package layout, never CWD or environment roots.
+set -euo pipefail
+export LC_ALL=C
+entry=$(/usr/bin/readlink -f -- "${BASH_SOURCE[0]}")
+project_dir=$(/usr/bin/readlink -f -- "${entry%/*}/../lib/aska")
+[[ -f $project_dir/scripts/lib/cli.sh && ! -L $project_dir/scripts/lib/cli.sh ]] || {
+  printf 'Error: incomplete Aska bundle: scripts/lib/cli.sh\n' >&2
+  exit 1
+}
+source "$project_dir/scripts/lib/cli.sh"
+aska_main "$@"

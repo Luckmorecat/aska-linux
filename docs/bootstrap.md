@@ -1,6 +1,7 @@
 # Apply Aska to an installed Arch system
 
-`setup.sh` configures a booted x86-64 Arch installation. It defaults to a
+`aska setup` configures a booted x86-64 Arch installation. The checkout
+compatibility entry point `setup.sh` invokes the same runner. It defaults to a
 read-only preview of the Hyprland/Waybar desktop and accepts explicit, additive
 presets. `--desktop hyprland` selects minimal Hyprland; `--desktop lucid` selects
 the Lucid alternative. `--desktop niri` and `--desktop niri-noctalia` select
@@ -19,12 +20,13 @@ Install Arch first, including your chosen disk layout, bootloader, kernel,
 hardware support, and working networking. Boot that installed system. Keep
 root console access available for the first bootstrap.
 
-Copy this entire source repository to an accessible location such as
-`/opt/aska-linux`. Exclude the host's `.local/` directory and private material.
-There is no published repository URL or download installer yet. If obtaining
-the source through Git, install Git first using a full Arch upgrade; transferring
-the source files directly does not require Git beforehand. The bootstrap
-installs Git for subsequent maintenance.
+Install the prebuilt CLI package following [the package guide](cli.md), or
+copy the entire source repository to a location such as `/opt/aska-linux`,
+excluding `.local/` and private material. The examples below retain checkout
+syntax: replace `./setup.sh` or `/opt/aska-linux/setup.sh` with `aska setup`
+when using the package. Every setup option has the same meaning. If obtaining
+the source through Git, install Git first using a full Arch upgrade. There is
+no published package download endpoint or distribution signing identity yet.
 
 For optional remote access, select `--preset ssh` and bring the **public** SSH
 key for the future administrator, for example at
@@ -422,6 +424,10 @@ before configuration. See [the module contract and extension example](modules.md
 for registration, shared context and standalone recovery requirements.
 
 ## Validation
+
+[Installed CLI package validation](../vm/docs/cli-package-validation.md) covers
+fresh base-only and Lucid installations without a checkout, CLI version upgrades,
+graphical login/keyring, cold boot and pending/completed/historical rollback.
 
 Run nonprivileged resolver/CLI tests with:
 

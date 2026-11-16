@@ -6,8 +6,10 @@ whole-system backup tool. SSH is optional throughout these procedures.
 
 ## Keep a record and a backup
 
-Keep the source checkout and record its commit (`git rev-parse HEAD`), chosen
-username, presets, and any SSH source. After completion, root can also inspect
+Record `aska --version`, `pacman -Q aska-cli`, the chosen username, presets,
+and any SSH source. Package build provenance is available in
+`/usr/share/doc/aska-cli/build-info.json`. With checkout-based setup, keep the
+source and record its commit (`git rev-parse HEAD`). After completion, root can also inspect
 `/var/lib/aska/admin` and `/var/lib/aska/presets`. Use the same selections for
 later verification; omitting a preset does not uninstall it.
 
@@ -22,6 +24,15 @@ separate destination. Never copy a running qcow2 as an ordinary file backup.
 Restore to a separate VM/disk first and verify it boots. Our checkpoint tests
 this offline disk/UEFI recovery method. Physical-system backup automation,
 snapshots, encryption, and Secure Boot are not implemented by this milestone.
+
+## Upgrade the CLI package
+
+Finish or roll back an in-progress setup, then install a newer trusted artifact
+with `sudo pacman -U /path/to/new-aska-cli-package`. Package upgrades replace
+CLI code/resources without applying configuration or changing private state.
+Keep the same selection for verification; changed templates may need a reviewed
+reapply. See [CLI versions and builds](cli.md#cli-versions-and-upgrades).
+`aska update` is not implemented.
 
 ## Update and install applications
 
@@ -40,7 +51,7 @@ The base does not prescribe a browser, file manager, development tools, or games
 The `hyprland-waybar` and `lucid` desktops include Google Chrome downloaded
 directly from Google and verified against Google-signed repository metadata. `pacman -Syu` does not
 update it: after confirming any pending setup, run
-`sudo bash scripts/install-google-chrome.sh` from the source checkout to verify,
+`sudo bash /usr/lib/aska/scripts/install-google-chrome.sh` with the CLI package installed to verify,
 package, and install its current version, then relaunch the browser.
 Minimal `hyprland` does not select a browser or manage browser defaults.
 See [Arch maintenance](https://wiki.archlinux.org/title/System_maintenance) and
@@ -56,7 +67,7 @@ timedatectl status
 sudo findmnt --verify
 sudo -k
 sudo -v
-sudo /opt/aska-linux/setup.sh --user alex --preset security \
+sudo aska setup --user alex --preset security \
   --preset desktop-hyprland --preset vm --verify
 ```
 
@@ -128,7 +139,7 @@ sudo systemctl enable --now greetd
 From a working console, run:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --rollback
+sudo aska setup --rollback
 ```
 
 This restores a pending setup first, otherwise the latest completed apply

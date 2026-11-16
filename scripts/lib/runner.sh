@@ -10,16 +10,16 @@ die() {
   printf 'Error: %s\n' "$*" >&2; exit 1
 }
 usage() {
-  cat <<'USAGE'
-Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
+  printf 'Usage: %s [--plan|--apply|--confirm|--verify|--rollback]\n' "${setup_command:-./setup.sh}"
+  cat <<USAGE
                   [--preset NAME [NAME...]]... [--user NAME]
                   [--desktop NAME]
                   [--require-confirmation]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
-       ./setup.sh --list-presets
-       ./setup.sh --list-desktops
-       ./setup.sh --plan [--json|--explain] [--check-installed] [selection options]
-       ./setup.sh --catalog --json
+       ${setup_command:-./setup.sh} --list-presets
+       ${setup_command:-./setup.sh} --list-desktops
+       ${setup_command:-./setup.sh} --plan [--json|--explain] [--check-installed] [selection options]
+       ${setup_command:-./setup.sh} --catalog --json
 
 Default: read-only plan, registered default desktop, current user (sudo caller).
 --desktop selects a registered desktop by name or alias. Explicit presets
