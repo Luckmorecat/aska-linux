@@ -55,8 +55,12 @@ disabled by omitting the preset.
 | `hardware-amd` | `base` | AMD GPU firmware, 64/32-bit Mesa OpenGL and RADV Vulkan, and PCI diagnostics; requires enabled multilib; uses the kernel's `amdgpu` driver |
 | `hardware-nvidia` | `base` | NVIDIA open kernel modules and matching 64/32-bit userspace for Turing and newer GPUs; requires enabled multilib and the installed Arch `linux` kernel; PCI diagnostics |
 
-Use `./setup.sh --list-presets` to list them. Select more than one by repeating
-`--preset`. Dependencies and overlapping packages/steps are applied once.
+Use `./setup.sh --list-presets` to list them. Select more than one with
+`--preset game hardware-amd security`; names continue until the next option.
+Repeated `--preset` flags can be used on their own or mixed with lists.
+Dependencies and overlapping packages/steps are applied once.
+See [preset-list VM validation](../vm/docs/preset-list-validation.md) for the
+clean Arch apply, confirmation, rollback and cold-boot checks.
 The `vm` preset requires QEMU/KVM. Omit it on physical hardware.
 
 With no preset arguments, the default desktop is selected from the registry

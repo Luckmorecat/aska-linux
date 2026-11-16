@@ -32,6 +32,46 @@ class PlanReportTests(unittest.TestCase):
         self.assertEqual(report['valid'], success)
         return report
 
+    def test_preset_lists_match_repeated_flags_and_stop_at_the_next_option(self):
+        expected = self.report('--desktop', 'niri-noctalia', '--preset', 'game',
+                               '--preset', 'hardware-amd', '--preset', 'security')
+        for arguments in [
+            ('--desktop', 'niri-noctalia', '--preset', 'game', 'hardware-amd', 'security'),
+            ('--preset', 'game', 'hardware-amd', 'security', '--desktop', 'niri-noctalia'),
+            ('--desktop', 'niri-noctalia', '--preset', 'game', 'hardware-amd', '--preset', 'security'),
+            ('--preset', 'game', '--desktop', 'niri-noctalia', '--preset', 'hardware-amd', 'security'),
+        ]:
+            with self.subTest(arguments=arguments):
+                self.assertEqual(self.report(*arguments), expected)
+        result = self.run_setup('--desktop', 'niri-noctalia', '--preset', 'game',
+                                'hardware-amd', 'security', '--plan', '--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), expected)
+
+    def test_preset_lists_preserve_deduplication_and_selection_errors(self):
+        for names, success in [
+            (('security', 'vm', 'security'), True),
+            (('security', 'missing'), False),
+            (('security', '../base'), False),
+            (('hyprland', 'niri'), False),
+        ]:
+            with self.subTest(names=names):
+                repeated = [argument for name in names for argument in ('--preset', name)]
+                expected = self.report(*repeated, success=success)
+                self.assertEqual(self.report('--preset', *names, success=success), expected)
+
+    def test_empty_preset_lists_are_rejected_before_other_options(self):
+        for arguments in [
+            ('--preset',),
+            ('--preset', '--plan'),
+            ('--preset', '--desktop', 'niri'),
+            ('--preset', '--preset', 'base'),
+            ('--preset', 'base', '--preset'),
+        ]:
+            with self.subTest(arguments=arguments):
+                report = self.report(*arguments, success=False)
+                self.assertEqual(report['diagnostics'][0]['message'], 'Missing value for --preset')
+
     def test_shared_names_keep_every_preset_manifest_and_line_in_first_seen_order(self):
         (self.root / 'packages/a.txt').write_text('# comment\nshared\nfirst\n')
         (self.root / 'packages/b.txt').write_text('\nshared # inline\nsecond\n')

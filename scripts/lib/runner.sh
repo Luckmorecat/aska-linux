@@ -12,7 +12,7 @@ die() {
 usage() {
   cat <<'USAGE'
 Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
-                  [--preset NAME]... [--user NAME]
+                  [--preset NAME [NAME...]]... [--user NAME]
                   [--desktop NAME]
                   [--ssh-key /path/to/public-key.pub] [--ssh-from IPV4]
        ./setup.sh --list-presets
@@ -23,6 +23,7 @@ Usage: ./setup.sh [--plan|--apply|--confirm|--verify|--rollback]
 Default: read-only plan, registered default desktop, one sudo user named admin.
 --desktop selects a registered desktop by name or alias. Explicit presets
 remain opt-in; --preset base alone installs no desktop.
+--preset accepts one or more names up to the next option and may be repeated.
 Choose your primary account with --user NAME; --admin is a compatibility alias.
 Additional users are created and managed manually, outside this bootstrap.
 Optional presets include base automatically. SSH requires --preset ssh.
@@ -85,10 +86,16 @@ setup_main() {
       --plan|--apply|--confirm|--verify|--rollback)
         [[ $mode_set == false ]] || die 'Select exactly one operation'
         mode=${1#--}; mode_set=true; shift ;;
-      --preset|--desktop|--user|--admin|--ssh-key|--ssh-from)
+      --preset)
+        shift
+        (($#)) && [[ $1 != -* ]] || die 'Missing value for --preset'
+        while (($#)) && [[ $1 != -* ]]; do
+          requested_presets+=("$1")
+          shift
+        done ;;
+      --desktop|--user|--admin|--ssh-key|--ssh-from)
         (($# >= 2)) || die "Missing value for $1"
         case $1 in
-          --preset) requested_presets+=("$2") ;;
           --desktop)
             [[ -z $desktop_choice ]] || die 'Select --desktop only once'
             [[ -n $2 ]] || die 'Missing desktop name'

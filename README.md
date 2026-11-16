@@ -77,7 +77,9 @@ locking and authentication, or `--desktop lucid` for the
 [Lucid desktop](docs/desktop-lucid.md). Explicit presets remain additive:
 `--preset base` alone still selects only the administration baseline. When
 combining security, VM or hardware presets, include `--preset desktop-hyprland`
-for Waybar, or select any desktop with `--desktop NAME`. `--list-desktops` lists
+for Waybar, or select any desktop with `--desktop NAME`. Each `--preset` accepts
+one or more names, for example `--preset game hardware-amd security`, up to the
+next option. Repeated `--preset` flags also work. `--list-desktops` lists
 registered names and aliases; `--desktop hyprland-waybar` selects Waybar explicitly.
 The five complete choices are:
 
@@ -178,6 +180,7 @@ for the schema, JSON import, and the static Atlas exporter.
 - `docs/bootstrap.md` — fresh-Arch prerequisites, preview/apply/confirm workflow,
   rollback, preset format, and tested limitations.
 - `vm/docs/bootstrap-validation.md` — acceptance procedure and checkpoint evidence.
+- `vm/docs/preset-list-validation.md` — multiple names per `--preset` on clean Arch, including apply, confirmation, rollback and cold boot.
 - `docs/desktop-hyprland.md` — password login, desktop controls, customization, and recovery.
 - `docs/desktop-minimal.md` — minimal Hyprland selection, included essentials, and controls.
 - `docs/desktop-niri.md` — minimal Niri and native Noctalia selections, controls and validation limits.

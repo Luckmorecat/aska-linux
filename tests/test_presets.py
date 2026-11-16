@@ -131,6 +131,7 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
     def test_cli_rejects_ambiguous_or_unsafe_arguments(self):
         arguments = [
             ["--apply", "--plan"], ["--admin", "root"], ["--preset", "../base"],
+            ["--preset"], ["--preset", "--plan"], ["--preset", "base", "--preset"],
             ["--ssh-from", "192.168.122.0/24"], ["--ssh-from", "256.1.2.3"],
             ["--ssh-from", "01.2.3.4"], ["--admin"], ["--password", "not-supported"],
             ["--preset", "security", "--preset", "ssh"], ["--user", "root"], ["--user", "a/b"],
