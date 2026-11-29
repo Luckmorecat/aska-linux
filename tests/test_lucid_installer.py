@@ -10,6 +10,18 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 class LucidInstallerTests(unittest.TestCase):
+    def test_plan_before_python_is_installed(self):
+        script = 'set -eu; project_dir=$1; source "$1/scripts/modules/lucid.sh"; module_lucid_plan'
+        with tempfile.TemporaryDirectory() as empty_path:
+            result = subprocess.run(['/bin/bash', '-c', script, 'test', str(PROJECT)],
+                                    env={**os.environ, 'PATH': empty_path}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('pinned commit and SHA256', result.stdout)
+        version = json.loads((PROJECT / 'packages/lucid/release.json').read_text())['version']
+        installed = subprocess.run(['/bin/bash', '-c', script, 'test', str(PROJECT)],
+                                   check=True, capture_output=True, text=True)
+        self.assertIn(f'Lucid v{version}', installed.stdout)
+
     def test_configured_formats_preserve_exact_metadata_and_artifact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

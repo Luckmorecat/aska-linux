@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 
 module_lucid_plan() {
-  local version
-  version=$(python -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$project_dir/packages/lucid/release.json")
-  printf '  - Select Lucid v%s (pinned commit and SHA256); package it without running its installer.\n' "$version"
+  local version=
+  # A checkout on base Arch can preview the selection before pacman installs Python.
+  if command -v python >/dev/null; then
+    version=$(python -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$project_dir/packages/lucid/release.json")
+  fi
+  printf '  - Select Lucid%s (pinned commit and SHA256); package it without running its installer.\n' "${version:+ v$version}"
   printf '  - Let Lucid own the bar, notifications, launcher, lock and authentication agent.\n'
   printf '  - Keep greetd, audio and portal configuration; seed private Lucid files at first login.\n'
   printf '  - Start the shared BlueZ backend even without an adapter for Lucid device queries.\n'
