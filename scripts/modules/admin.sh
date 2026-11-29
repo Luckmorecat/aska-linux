@@ -62,7 +62,13 @@ module_admin_read() {
   if record=$(getent passwd "$admin_user"); then
     IFS=: read -r name password uid gid gecos admin_home shell <<< "$record"
     ((uid >= 1000 && uid != 65534)) || die 'Choose a regular administrator account, not a system account'
-    [[ $admin_home == /home/"$admin_user" && $shell != */nologin && $shell != */false ]] || die 'Existing admin needs a standard /home directory and login shell'
+    [[ $admin_home == /home/"$admin_user" ]] || die 'Existing admin needs a standard /home directory'
+    [[ $shell == /* && -f $shell && -x $shell && $shell != */nologin && $shell != */false ]] &&
+      grep -Fxq -- "$shell" /etc/shells || die "Admin needs an executable login shell listed in /etc/shells: $shell"
+    if ((EUID == 0)); then
+      setpriv --reuid="$uid" --regid="$gid" --init-groups -- /usr/bin/test -x "$shell" ||
+        die "Admin cannot execute the configured login shell: $shell"
+    fi
     admin_exists=true
   else
     admin_exists=false
@@ -90,6 +96,9 @@ module_admin_configure() {
 
 module_admin_verify() {
   local sudo_policy
+  # Package upgrades or account changes since preflight may invalidate the shell.
+  module_admin_read
+  [[ $admin_exists == true ]] || die 'Primary administrator account is missing'
   [[ $(passwd -S "$admin_user" | awk '{print $2}') == P ]] || die 'Admin password is not usable'
   [[ $(stat -c '%U:%a' "$admin_home") == "$admin_user:700" ]] || die 'Admin home permissions differ'
   [[ $(cat "/etc/sudoers.d/10-$admin_user") == "$admin_user ALL=(ALL:ALL) ALL" ]] || die 'Admin sudo rule differs'

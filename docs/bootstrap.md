@@ -46,7 +46,9 @@ For an existing setup, keep selecting the previously confirmed account; the
 new default does not migrate it to whichever user runs the command.
 The runner creates or reuses only this one user and does not manage additional
 users, their groups, or their sudo grants. Existing accounts must have
-`/home/NAME` and a login shell. Existing authorized keys are retained; a supplied key is added once.
+`/home/NAME` and a login shell listed in `/etc/shells` that the account can
+execute. Setup checks the shell again before locking root. Existing authorized
+keys are retained; a supplied key is added once.
 When `ssh` is selected without `--ssh-key`, the existing administrator must
 already have readable, valid authorized keys. Local setup neither needs nor
 touches SSH keys, configuration, or services. An existing SSH server is not

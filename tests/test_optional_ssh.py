@@ -23,6 +23,31 @@ declare -a steps=()
 ''' + body, 'test', str(PROJECT), *args], capture_output=True, text=True,
                               env={k: v for k, v in os.environ.items() if k != 'SSH_CONNECTION'})
 
+    def test_reused_account_needs_a_working_shell_at_preflight_and_verification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'admin.sh').write_text((PROJECT / 'scripts/modules/admin.sh').read_text()
+                                           .replace('/etc/shells', str(root / 'shells')))
+            nonexec = root / 'nonexecutable'
+            nonexec.touch(mode=0o600)
+            missing = root / 'removed-shell'
+            (root / 'shells').write_text(f'/bin/bash\n{missing}\n{nonexec}\n{root}\n')
+            for shell in [missing, nonexec, root, '/usr/bin/true']:
+                for phase in ['account', 'verify']:
+                    with self.subTest(shell=shell, phase=phase):
+                        result = self.run_shell(r'''
+source "$2/admin.sh"
+admin_user=alex
+shell_path=/bin/bash
+getent() { printf 'alex:x:1000:1000::/home/alex:%s\n' "$shell_path"; }
+setpriv() { [[ ${*: -2} == "-x $shell_path" ]] && test -x "$shell_path"; }
+module_admin_preflight account
+shell_path=$3
+if [[ $4 == verify ]]; then module_admin_verify; else module_admin_preflight account; fi
+''', tmp, str(shell), phase)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn('executable login shell', result.stderr)
+
     def test_new_local_user_needs_no_key_but_ssh_user_does(self):
         body = '''
 admin_user=aska_test_new
