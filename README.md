@@ -108,6 +108,7 @@ accepts one or more names up to the next option; repeated flags also work.
 | `security` | UFW firewall with no inbound exceptions unless SSH is also selected |
 | `ssh` | Key-only OpenSSH access for the primary user; no root SSH |
 | `chrome` | Independently installable Google Chrome and system browser fallback defaults |
+| [`docker`](docs/docker.md) | Docker Engine, Compose, and Buildx with a system daemon accessed through `sudo docker` |
 | [`game`](docs/gaming.md) | Steam, Gamescope, MangoHud/GOverlay, GameMode, and compatibility libraries |
 | [`hardware-amd`](docs/hardware.md) | AMD GPU firmware and 64/32-bit Mesa and Vulkan libraries |
 | [`hardware-nvidia`](docs/hardware.md) | NVIDIA open modules and 64/32-bit userspace for Turing and newer GPUs, using Arch's `linux` kernel |
@@ -119,6 +120,7 @@ GPU and gaming presets are independent of the desktop. For example:
 ```sh
 aska setup --user alex --desktop niri-noctalia --preset game hardware-amd security --plan
 aska setup --user alex --desktop niri --preset chrome vm security --plan
+aska setup --user alex --desktop niri --preset docker --plan
 aska setup --user alex --preset base --plan
 ```
 

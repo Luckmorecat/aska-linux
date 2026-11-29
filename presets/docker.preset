@@ -1,0 +1,4 @@
+# Description: Docker Engine with Compose and Buildx; use sudo docker
+requires base
+packages presets/docker.txt
+step docker

@@ -165,9 +165,19 @@ verification. It owns no configuration, backup or installation phase; repository
 preparation remains an explicit prerequisite before the official package
 transaction. Selecting multiple consumers deduplicates the check's module step.
 
+The independent `docker` preset selects Docker Engine, Compose and Buildx. Its
+module enables Docker and containerd, rejects masked units, and verifies the
+local daemon and CLI plugins without running containers. The shared recovery
+restores the Docker socket, Docker service, and containerd in that order.
+It grants no Docker group membership and owns no daemon or
+workload configuration. See [Docker](docker.md) for access and UFW behavior.
+
 ## Saved recovery
 
 A module's backup hook calls `save_file` and `save_service` for managed resources.
+`save_unit UNIT start` also accepts sockets and preserves an already active
+daemon when its configuration does not need reloading. Backup requires a
+loaded unit with readable, restorable enablement and activity.
 Desktop also saves the default boot target. All selected backup hooks finish
 before the watchdog is armed or any configuration hook runs.
 
