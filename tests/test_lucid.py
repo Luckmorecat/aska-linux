@@ -162,7 +162,14 @@ class LucidSeedTests(unittest.TestCase):
         commands = self.root / 'bin'
         commands.mkdir()
         for name, body in {
-            'systemctl': 'printf "%s\\n" "$*" >> "$TEST_SERVICES"\ncase $1 in get-default) echo multi-user.target;; is-enabled) echo disabled; exit 1;; is-active) echo inactive; exit 3;; esac\n',
+            'systemctl': '''echo "$*" >> "$TEST_SERVICES"
+case $1 in
+  get-default) echo multi-user.target ;;
+  show) printf '%s\\n' LoadState=loaded UnitFileState=disabled ActiveState=inactive ;;
+  is-enabled) echo disabled; exit 1 ;;
+  is-active) echo inactive; exit 3 ;;
+esac
+''',
             'chown': ':\n', 'logger': ':\n',
             'modprobe': 'printf "modprobe %s\\n" "$*" >> "$TEST_SERVICES"\n',
             'vercmp': 'echo 1\n',

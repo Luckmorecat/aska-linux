@@ -15,10 +15,32 @@ save_file() {
 }
 
 save_service() {
-  local service=$1 enabled active
-  enabled=$(systemctl is-enabled "$service.service" 2>/dev/null || true)
-  active=$(systemctl is-active "$service.service" 2>/dev/null || true)
-  printf '%s %s %s\n' "$service" "$enabled" "$active" >> "$transaction/services"
+  save_unit "$1.service"
+}
+
+# With unchanged daemon configuration, callers can use 'start' to restore
+# activity without restarting an already running unit or its dependants.
+save_unit() {
+  local unit=$1 properties key value loaded= enabled= active=
+  properties=$(systemctl show --property=LoadState,UnitFileState,ActiveState "$unit") ||
+    die "Cannot read systemd state for $unit; aborting before configuration"
+  while IFS='=' read -r key value; do
+    case $key in
+      LoadState) loaded=$value ;;
+      UnitFileState) enabled=$value ;;
+      ActiveState) active=$value ;;
+    esac
+  done <<< "$properties"
+  [[ $loaded == loaded ]] || die "Cannot back up $unit with load state '$loaded'"
+  case $enabled in
+    enabled|enabled-runtime|disabled|indirect|static) ;;
+    *) die "Cannot restore enablement '$enabled' for $unit; review before applying" ;;
+  esac
+  case $active in
+    active|inactive) ;;
+    *) die "Cannot restore activity '$active' for $unit; review before applying" ;;
+  esac
+  printf '%s %s %s%s\n' "${unit%.service}" "$enabled" "$active" "${2:+ $2}" >> "$transaction/services"
 }
 
 save_recovery() {
@@ -111,17 +133,31 @@ while IFS= read -r relative; do
   rm -f -- "/$relative" || restore_failed=1
 done < "$transaction/absent"
 run_recovery after-files "$restore_mode" "$state"
-while read -r service enabled active; do
+while read -r service enabled active action; do
+  unit=$service
+  [[ $unit == *.socket ]] || unit+=.service
+  action=${action:-restart}
+  if [[ ( $active != active && $active != inactive ) || ( $action != restart && $action != start ) ]]; then
+    printf 'Invalid saved activity for %s; skipping unit restoration.\n' "$unit" >&2
+    restore_failed=1
+    continue
+  fi
   case $enabled in
-    enabled) systemctl enable "$service.service" ;;
-    enabled-runtime) systemctl enable --runtime "$service.service" ;;
-    *) systemctl disable "$service.service" ;;
+    enabled) systemctl enable "$unit" ;;
+    enabled-runtime)
+      # A runtime link cannot override the persistent link created by apply.
+      systemctl disable "$unit" && systemctl enable --runtime "$unit" ;;
+    disabled|indirect|static) systemctl disable "$unit" ;;
+    *)
+      printf 'Invalid saved enablement for %s; skipping unit restoration.\n' "$unit" >&2
+      restore_failed=1
+      continue ;;
   esac || restore_failed=1
   run_recovery before-service "$service"
   if [[ $active == active ]]; then
-    systemctl restart "$service.service" || restore_failed=1
+    systemctl "$action" "$unit" || restore_failed=1
   else
-    systemctl stop "$service.service" || restore_failed=1
+    systemctl stop "$unit" || restore_failed=1
   fi
 done < "$transaction/services"
 if ((restore_failed)); then

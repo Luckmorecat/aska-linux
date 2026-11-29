@@ -41,6 +41,9 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 systemctl() {
   printf '%s\n' "$*" >> "$TEST_TRACE"
   case "$*" in
+    'show --property=LoadState,UnitFileState,ActiveState bluetooth.service')
+      printf 'LoadState=loaded\nUnitFileState=%s\nActiveState=%s\n' "$(cat "$TEST_ENABLED")" "$(cat "$TEST_ACTIVE")"
+      ;;
     'is-enabled bluetooth.service')
       cat "$TEST_ENABLED"
       [[ $(cat "$TEST_ENABLED") == enabled ]]

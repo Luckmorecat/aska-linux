@@ -104,6 +104,26 @@ trap - EXIT
         return subprocess.run(['bash', str(backup / 'rollback.sh'), *(['--manual'] if manual else [])],
                               text=True, capture_output=True, env={**self.env, **variables})
 
+    def test_unreadable_or_unrestorable_service_state_aborts_before_access_changes(self):
+        valid = 'LoadState=loaded\nUnitFileState=enabled\nActiveState=active'
+        for properties, code in [(valid, '1'), ('', '0'),
+                                 (valid.replace('loaded', 'not-found'), '0'),
+                                 (valid.replace('enabled', ''), '0'),
+                                 (valid.replace('ActiveState=active', 'ActiveState=activating'), '0')]:
+            with self.subTest(properties=properties, code=code):
+                result = self.shell(r'''
+systemctl() { printf '%s\n' "$TEST_PROPERTIES"; return "$TEST_STATUS"; }
+modules_run() { save_service sshd; }
+begin_transaction
+configure_fixture
+finish_transaction
+''', TEST_PROPERTIES=properties, TEST_STATUS=code)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('sshd.service', result.stderr)
+                self.assertEqual(self.config.read_text(), 'original\n')
+                for name in ['pending', 'last-apply', 'root-password']:
+                    self.assertFalse((self.state / name).exists())
+
     def test_default_completion_and_post_completion_rollback_preserve_admin_access(self):
         backup = self.apply()
         self.assertFalse((self.state / 'pending').exists())

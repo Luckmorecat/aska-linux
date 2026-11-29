@@ -121,7 +121,14 @@ module_desktop_greetd_config
                 commands = root / 'bin'
                 commands.mkdir()
                 for name, body in {
-                    'systemctl': 'echo "$*" >> "$TEST_TRACE"\ncase $1 in get-default) echo multi-user.target;; is-enabled) echo disabled; exit 1;; is-active) echo inactive; exit 3;; esac\n',
+                    'systemctl': '''echo "$*" >> "$TEST_TRACE"
+case $1 in
+  get-default) echo multi-user.target ;;
+  show) printf '%s\\n' LoadState=loaded UnitFileState=disabled ActiveState=inactive ;;
+  is-enabled) echo disabled; exit 1 ;;
+  is-active) echo inactive; exit 3 ;;
+esac
+''',
                     'chown': ':\n', 'logger': ':\n', 'vercmp': 'echo 1\n',
                     'pacman': 'case "$*" in "-Q niri") echo "niri 26.04";; "-Q xwayland-satellite") echo "xwayland-satellite 0.7";; *) exit 1;; esac\n',
                 }.items():
