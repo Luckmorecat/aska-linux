@@ -12,16 +12,18 @@ QEMU/KVM guests, and physical hardware validation is still pending.
 ## Get started
 
 Install and boot Arch first, with working networking and your chosen disk
-layout, bootloader, kernel, and hardware support. Install a trusted prebuilt
-`aska-cli` package with `pacman -U /path/to/aska-cli-0.2.0-1-x86_64.pkg.tar.zst`
-from a root console. The command then works from any directory without a source
-checkout. See [package installation, versions and local builds](docs/cli.md);
-no public download channel or package repository is published yet.
+layout, bootloader, kernel, and hardware support. Download the `aska-cli` package from the
+[latest release](https://github.com/Luckmorecat/aska-linux/releases/latest),
+check it against `SHA256SUMS`, and install it with
+`pacman -U ./aska-cli-x86_64.pkg.tar.zst`. The command then works from any
+directory without a source checkout. See
+[package installation, versions and local builds](docs/cli.md); there is no
+pacman repository or package signing key yet.
 Physical-machine disk preparation and OS installation are separate. Applying
 to an existing Omarchy installation is refused.
 
-Use the [bootstrap guide](docs/bootstrap.md) for prerequisites and the full
-workflow. For a local Hyprland/Waybar desktop with a firewall, open a text
+The [quick start](docs/quickstart.md) is the one-page path; the
+[bootstrap guide](docs/bootstrap.md) has the full workflow. For a local Hyprland/Waybar desktop with a firewall, open a text
 console such as **Ctrl+Alt+F2** and run:
 
 ```sh
@@ -40,11 +42,15 @@ configuration before changing it. By default, it finishes after verification
 and locks the root password; no separate confirmation is required.
 
 After apply, test a new password login and password-protected sudo with
-`sudo -k` followed by `sudo -v`. After reboot, verify the same selection:
+`sudo -k` followed by `sudo -v`. After reboot, verify the saved selection:
 
 ```sh
-sudo aska setup --user alex --desktop hyprland-waybar --preset security --verify
+sudo aska verify
 ```
+
+Apply records the user, presets and SSH source. `--verify`, `--confirm`,
+`--plan` and `--apply` reuse that record when no `--desktop`, `--preset` or
+`--ssh-from` is given; naming any of them replaces it for that command.
 
 For a ten-minute automatic rollback window, add `--require-confirmation` to
 the apply (and optionally its ordinary preview):
@@ -52,11 +58,11 @@ the apply (and optionally its ordinary preview):
 ```sh
 sudo aska setup --user alex --desktop hyprland-waybar --preset security --apply --require-confirmation
 # Test a new password login and sudo before confirming.
-sudo aska setup --user alex --desktop hyprland-waybar --preset security --confirm
+sudo aska setup --confirm
 ```
 
-In this mode, confirm within ten minutes and before rebooting, using the same
-user, desktop, presets, and SSH source arguments. Confirmation cancels the
+In this mode, confirm within ten minutes and before rebooting. Confirmation
+reuses the pending selection. Confirmation cancels the
 rollback timer and locks the root password. The timer does not survive reboot.
 
 Use `sudo aska setup --rollback` to restore a pending setup or the latest
@@ -188,7 +194,8 @@ python -m unittest discover -s tests -v
 - `VERSION`, `packaging/aska-cli/`, `scripts/package-cli.py` — versioned CLI package and snapshot/staging tools.
 - `presets/`, `packages/` — preset definitions, package manifests, and custom package recipes.
 - `scripts/modules/`, `scripts/session/`, `config/` — feature implementations, session launchers, and configuration templates. See [adding modules and desktops](docs/modules.md).
-- `docs/` — setup, desktop, hardware, gaming, credential storage, and recovery guides.
+- `.github/workflows/release.yml` — builds and attaches the CLI package when a version tag is pushed.
+- `docs/` — quick start, setup, desktop, hardware, gaming, credential storage, and recovery guides.
 - `tests/` — automated CLI, composition, configuration, and recovery checks.
 - `vm/` — host playground helpers, guest installation scripts, and validation records.
 

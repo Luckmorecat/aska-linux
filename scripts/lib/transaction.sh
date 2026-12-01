@@ -1,6 +1,43 @@
 #!/usr/bin/env bash
 # Back up only managed system configuration. Password hashes are never copied.
 
+# Reuse the selection recorded by an unfinished apply, otherwise by the latest
+# completed one. Only root can read this state. Sets saved_selection_source and
+# the saved_* values, or leaves saved_selection_source empty when none exists.
+load_saved_selection() {
+  local directory=$state record name
+  saved_selection_source=
+  saved_admin=
+  saved_ssh_source=
+  saved_presets=()
+  [[ -d $state && ! -L $state ]] || return 0
+  [[ -r $state && -x $state ]] ||
+    die 'A saved setup exists but only root can read it; rerun with sudo, or select --desktop/--preset explicitly'
+  saved_selection_source='latest completed apply'
+  for record in confirming pending; do
+    [[ -f $state/$record ]] || continue
+    directory=$(cat "$state/$record")
+    [[ $directory == "$state"/backups/apply.* && -d $directory && ! -L $directory ]] || die 'Invalid pending transaction'
+    saved_selection_source='unfinished apply'
+    break
+  done
+  if [[ ! -f $directory/admin || ! -f $directory/presets ]]; then
+    saved_selection_source=
+    return 0
+  fi
+  for name in admin presets ssh-source; do
+    [[ ! -L $directory/$name ]] || die "Refusing symlinked saved selection: $name"
+  done
+  read -r saved_admin < "$directory/admin" || true
+  mapfile -t saved_presets < "$directory/presets"
+  if [[ -f $directory/ssh-source ]]; then read -r saved_ssh_source < "$directory/ssh-source" || true; fi
+  [[ $saved_admin =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || die 'Saved primary user is invalid; pass the selection explicitly'
+  ((${#saved_presets[@]})) || die 'Saved preset list is empty; pass the selection explicitly'
+  for name in "${saved_presets[@]}"; do
+    [[ $name =~ ^[a-z][a-z0-9-]*$ ]] || die 'Saved preset list is invalid; pass the selection explicitly'
+  done
+}
+
 save_file() {
   local relative=$1
   [[ ! -L /$relative ]] || die "Refusing managed symlink: /$relative"
@@ -181,7 +218,7 @@ apply_exit() {
   local result=$1
   if ((result != 0)) && [[ -n ${transaction:-} ]]; then
     if [[ -f ${state:-/var/lib/aska}/confirming && $(cat "${state:-/var/lib/aska}/confirming") == "$transaction" ]]; then
-      printf 'Completion interrupted; administrator access retained. Repeat the matching --confirm to finish.\n' >&2
+      printf 'Completion interrupted; administrator access retained. Run --confirm to finish.\n' >&2
       return
     fi
     printf 'Apply failed; restoring managed configuration.\n' >&2

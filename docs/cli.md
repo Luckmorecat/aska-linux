@@ -8,17 +8,31 @@ Disk partitioning, boot installation and hardware qualification are separate.
 
 ## Install a package
 
-Obtain the package from a trusted maintainer and verify its checksum through
-your trusted delivery channel. This project does not yet publish a package
-repository, download endpoint or distribution signing key. A checksum delivered
-alongside an untrusted download does not authenticate it.
-
-From a root console, perform a full Arch upgrade with `pacman -Syu`; reboot if
-needed so the running kernel has its installed modules. Then install the actual
-artifact (replace the illustrative path):
+Each version tag publishes a GitHub release holding the package, a copy under
+the stable name `aska-cli-x86_64.pkg.tar.zst`, and `SHA256SUMS`:
 
 ```sh
-pacman -U /path/to/aska-cli-0.2.0-1-x86_64.pkg.tar.zst
+base=https://github.com/Luckmorecat/aska-linux/releases/latest/download
+curl -fLO "$base/aska-cli-x86_64.pkg.tar.zst" -fLO "$base/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+While the repository is private, download with an authenticated GitHub CLI:
+`gh release download --repo Luckmorecat/aska-linux --pattern 'aska-cli-*' --pattern SHA256SUMS`.
+Replace `latest/download` with `download/v0.2.0` to pin a release.
+
+The checksum detects a corrupted or truncated download. It comes from the same
+place as the package, so it does not authenticate it: the trust is in HTTPS and
+the GitHub repository. There is no pacman repository or distribution signing
+key yet. Release packages are built by `.github/workflows/release.yml`; their
+source commit is recorded in `/usr/share/doc/aska-cli/build-info.json`.
+
+From a root console, perform a full Arch upgrade with `pacman -Syu`; reboot if
+needed so the running kernel has its installed modules. Then install the
+downloaded package:
+
+```sh
+pacman -U ./aska-cli-x86_64.pkg.tar.zst
 aska --version
 aska --help
 ```
@@ -46,14 +60,23 @@ and `sudo -v` to check password-required administration, then reboot and verify:
 ```sh
 sudo reboot
 # After logging back in:
-sudo aska verify --user alex --desktop lucid --preset security
+sudo aska verify
 ```
 
-`aska verify` is an alias for `aska setup --verify`. Repeat the same user,
-desktop/presets and SSH source for verification. A regular user's invocation
-defaults to that user; sudo defaults to its invoking user. Root must supply
-`--user` (or the compatibility alias `--admin`). Setup and verification do not select saved
-presets implicitly; update discovers installed components without setup selections.
+`aska verify` is an alias for `aska setup --verify`. Apply records the user,
+presets and SSH source under `/var/lib/aska`. When `--desktop`, `--preset` and
+`--ssh-from` are all omitted, verify, confirm, plan and apply reuse the record
+of an unfinished apply, otherwise of the latest completed one, and print what
+they reused. The record is root-only, so use sudo; without it the command asks
+for sudo instead of previewing a default. Naming any of those options uses
+exactly the given selection instead. `--user` may be repeated but must match
+the saved user. The record is the latest apply's selection, not everything
+ever installed. Selection reports (`--json`, `--explain`) never read it.
+
+With an explicit selection and no `--user`, a regular user's invocation
+defaults to that user and sudo to its invoking user. Root must supply `--user`
+(or the compatibility alias `--admin`). Update discovers installed components
+without setup selections.
 
 Use `--preset base` for a setup without a desktop. Add `vm` only for a VM;
 choose `hardware-amd`/`hardware-nvidia` explicitly for relevant physical hardware.
@@ -70,14 +93,14 @@ aska setup --user alex --desktop lucid --preset security --apply --require-confi
 ```
 
 Before the deadline and before rebooting, perform a NEW password login as alex
-and check `sudo -k` then `sudo -v`. Confirm with the same selections:
+and check `sudo -k` then `sudo -v`. Confirm; the pending selection is reused:
 
 ```sh
-sudo aska setup --user alex --desktop lucid --preset security --confirm
+sudo aska setup --confirm
 ```
 
 Only this optional mode waits for access confirmation. If SSH was selected,
-also test a new SSH login and repeat its source option. The transient watchdog
+also test a new SSH login first. The transient watchdog
 does not survive reboot; its saved recovery artifact does.
 
 ## Reports and recovery
@@ -103,7 +126,7 @@ package upgrades, account creation, password changes or personal data. Failed
 configuration also attempts recovery automatically. Keep complete backup
 directories in `/var/lib/aska/backups`; saved `rollback.sh` scripts are standalone
 and older pending artifacts remain executable without the original checkout.
-If completion was interrupted, repeat the matching `--confirm` first.
+If completion was interrupted, run `sudo aska setup --confirm` first.
 
 ## CLI versions and upgrades
 
@@ -121,6 +144,10 @@ personal files. Then use `sudo aska update` to refresh supported installed
 components and narrowly managed session/helper copies. Broader template changes
 still need a reviewed setup reapply. A future signed pacman repository could
 deliver CLI artifacts through the system upgrade; none is published today.
+
+To publish a release, a maintainer bumps `VERSION`, merges, and pushes the tag
+`vMAJOR.MINOR.PATCH` (or `vMAJOR.MINOR.PATCH-N` for packaging revision N). The
+workflow refuses a tag that does not match `VERSION`.
 
 ## Update installed components
 
@@ -149,7 +176,7 @@ absent Chrome/Lucid, reapply account/firewall policy, log users out or reboot.
 | Repository packages | Full pacman system upgrade using configured repositories |
 | Installed `google-chrome` | Google stable metadata, pinned signing key, freshness and SHA256 checks; compatible non-Aska packages can be adopted |
 | Installed `aska-lucid` | Reviewed target in this CLI bundle: currently v1.21, package `1.21-2`; no arbitrary upstream installer |
-| `aska-cli` and future Lucid targets | Obtain a newer trusted CLI artifact manually; no Aska repository/release service exists |
+| `aska-cli` and future Lucid targets | Download a newer release package and install it with `pacman -U`; there is no pacman repository |
 | Other foreign/local packages | Listed without an Aska update provider; maintain them separately |
 
 Current/newer Chrome skips its payload and build; current Lucid skips its source

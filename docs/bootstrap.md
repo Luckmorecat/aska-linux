@@ -1,5 +1,7 @@
 # Apply Aska to an installed Arch system
 
+New here? The [quick start](quickstart.md) is the one-page version of this guide.
+
 `aska setup` configures a booted x86-64 Arch installation. The checkout
 compatibility entry point `setup.sh` invokes the same runner. It defaults to a
 read-only preview of the Hyprland/Waybar desktop and accepts explicit, additive
@@ -28,8 +30,8 @@ copy the entire source repository to a location such as `/opt/aska-linux`,
 excluding `.local/` and private material. The examples below retain checkout
 syntax: replace `./setup.sh` or `/opt/aska-linux/setup.sh` with `aska setup`
 when using the package. Every setup option has the same meaning. If obtaining
-the source through Git, install Git first using a full Arch upgrade. There is
-no published package download endpoint or distribution signing identity yet.
+the source through Git, install Git first using a full Arch upgrade. Release
+packages are attached to GitHub releases; there is no signing identity yet.
 
 For optional remote access, select `--preset ssh` and bring the **public** SSH
 key for the future administrator, for example at
@@ -110,8 +112,10 @@ and the former `waybar` desktop name is now `hyprland-waybar`.
 single default come from preset metadata; adding a desktop needs no runner edits.
 The generic option replaces the earlier `--lucid-desktop` flag.
 
-Repeat the desktop selection for apply, confirm and verify. Canonical names and
-aliases resolve to the same presets, including for confirmation. Selecting more
+After an apply, confirm, verify, plan and apply reuse the saved selection when
+no `--desktop`, `--preset` or `--ssh-from` is given; see
+[saved selections](cli.md#preview-and-apply). When given explicitly, canonical
+names and aliases resolve to the same presets, including for confirmation. Selecting more
 than one complete desktop is an error, including indirect dependencies.
 `desktop-core`, `hyprland-core` and `niri-core` are internal composition presets;
 select a complete desktop rather than a core alone. Aska refuses installed
@@ -163,7 +167,7 @@ preset. No SSH key or source address is required.
 Apply finishes after verification, with no separate confirmation or timer.
 Make a fresh local password login on another console or at the greeter and run
 `sudo -k` then `sudo -v`. Keep the original console open until this succeeds.
-After reboot, repeat the same selections with `--verify`.
+After reboot, run `sudo ./setup.sh --verify`; it checks the saved selection.
 The [fresh Arch lifecycle validation](../vm/docs/install-lifecycle-validation.md)
 covers automatic completion, cold boot, completed rollback, optional confirmation,
 real timer expiry, and failure recovery.
@@ -239,19 +243,18 @@ For local setup, use the fresh console login described above. For SSH setup,
 from a separate client connection, log in using the selected admin and the
 matching private SSH key. Disable connection multiplexing for this test so an
 old connection cannot hide a broken new login. Run `sudo -v` with the admin
-password, then confirm using the same preset/user/source arguments:
+password, then confirm. The pending selection is reused:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
-  --ssh-from 192.168.122.1 --confirm
+sudo /opt/aska-linux/setup.sh --confirm
 ```
 
-Repeat `--preset vm` here if it was selected during apply. You may omit
-`--ssh-key` after the key has been installed. Confirmation verifies the settings,
+Passing the user, presets and SSH source explicitly also works; they must then
+match the pending apply. `--ssh-key` is not needed for confirmation. Confirmation verifies the settings,
 finishes the installation and cancels the timer. Manual rollback remains
 available afterward. Both ordinary apply and confirmation use a resumable
 completion step: an interruption after automatic rollback is retired leaves a
-root-only receipt. Repeat the same selections with `--confirm` to finish, even
+root-only receipt. Run `--confirm` again to finish, even
 if no timer is active. New apply and rollback operations wait for that step to
 finish. Errors before that boundary trigger immediate configuration recovery
 during apply, or leave the timer available during optional confirmation.
@@ -262,8 +265,7 @@ it cannot prove possession of the private key by itself.
 does not survive reboot. Once confirmed, reboot, reconnect, and verify:
 
 ```sh
-sudo /opt/aska-linux/setup.sh --user alex --preset security --preset ssh \
-  --ssh-from 192.168.122.1 --verify
+sudo /opt/aska-linux/setup.sh --verify
 ```
 
 The runner never reboots automatically. Verification checks selected packages,

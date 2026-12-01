@@ -9,13 +9,13 @@ Usage: aska --help
        aska update [--plan [--json]]
 
 setup   Preview by default; use --apply to install and configure.
-verify  Alias for setup --verify; repeat the installed selection and user.
+verify  Alias for setup --verify; checks the saved selection unless one is given.
 update  Update installed components; --plan is read-only, apply needs sudo and a terminal.
 
 Run aska setup --help for desktops, presets, reports and recovery options.
 Apply normally finishes after verification. Use --require-confirmation with
 --apply to opt into the 10-minute access-confirmation window.
-Aska CLI releases are installed manually from a trusted package artifact.
+Aska CLI releases are downloaded from GitHub releases and installed with pacman -U.
 Update uses the reviewed Lucid target shipped by that CLI bundle.
 USAGE
 }

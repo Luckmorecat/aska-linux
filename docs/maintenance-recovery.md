@@ -10,8 +10,8 @@ Record `aska --version`, `pacman -Q aska-cli`, the chosen username, presets,
 and any SSH source. Package build provenance is available in
 `/usr/share/doc/aska-cli/build-info.json`. With checkout-based setup, keep the
 source and record its commit (`git rev-parse HEAD`). After completion, root can also inspect
-`/var/lib/aska/admin` and `/var/lib/aska/presets`. Use the same selections for
-later verification; omitting a preset does not uninstall it.
+`/var/lib/aska/admin` and `/var/lib/aska/presets`. `sudo aska verify` reuses
+that record; omitting a preset from a later apply does not uninstall it.
 
 Before important changes, close applications and back up your home, including
 hidden files, to a separate disk or backup service. Keep credentials private;

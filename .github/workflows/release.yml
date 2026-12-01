@@ -1,0 +1,62 @@
+# Build the aska-cli package for a version tag and attach it to a GitHub release.
+# Tags: vMAJOR.MINOR.PATCH (package revision 1) or vMAJOR.MINOR.PATCH-N.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed git python github-cli
+
+      - uses: actions/checkout@v4
+
+      - name: Check the tag against VERSION
+        run: |
+          tag=${GITHUB_REF_NAME#v}
+          version=${tag%%-*}
+          pkgrel=1
+          if [[ $tag == *-* ]]; then pkgrel=${tag#*-}; fi
+          if [[ $version != "$(cat VERSION)" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match VERSION $(cat VERSION)" >&2
+            exit 1
+          fi
+          echo "PACKAGE=aska-cli-$version-$pkgrel-x86_64.pkg.tar.zst" >> "$GITHUB_ENV"
+          echo "PKGREL=$pkgrel" >> "$GITHUB_ENV"
+
+      - name: Build the package as an unprivileged user
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python scripts/package-cli.py prepare "$RUNNER_TEMP/build" --pkgrel "$PKGREL"
+          useradd --create-home builder
+          chown -R builder "$RUNNER_TEMP/build"
+          # Runtime dependencies are not needed to build; the smoke test installs them.
+          su builder -c "cd '$RUNNER_TEMP/build' && makepkg --cleanbuild --clean --nodeps"
+          test -f "$RUNNER_TEMP/build/$PACKAGE"
+
+      - name: Install the package and run read-only commands
+        run: |
+          pacman -U --noconfirm "$RUNNER_TEMP/build/$PACKAGE"
+          test "$(aska --version)" = "aska $(cat VERSION)"
+          aska setup --list-desktops
+          aska setup --catalog --json > /dev/null
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/build"
+          # A stable name lets releases/latest/download/ work without knowing the version.
+          cp "$PACKAGE" aska-cli-x86_64.pkg.tar.zst
+          sha256sum "$PACKAGE" aska-cli-x86_64.pkg.tar.zst > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "aska-cli ${GITHUB_REF_NAME#v}" --generate-notes \
+            "$PACKAGE" aska-cli-x86_64.pkg.tar.zst SHA256SUMS BUILD-INFO.json

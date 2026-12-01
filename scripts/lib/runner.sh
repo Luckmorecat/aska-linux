@@ -22,6 +22,8 @@ usage() {
        ${setup_command:-./setup.sh} --catalog --json
 
 Default: read-only plan, registered default desktop, current user (sudo caller).
+After an apply, omit --desktop, --preset and --ssh-from to reuse the saved
+selection and user: sudo ${setup_command:-./setup.sh} --verify, --confirm, --plan or --apply.
 --desktop selects a registered desktop by name or alias. Explicit presets
 remain opt-in; --preset base alone installs no desktop.
 --preset accepts one or more names up to the next option and may be repeated.
@@ -36,8 +38,8 @@ transaction confirmation and prompts interactively if admin needs a password.
 Apply finishes after verification; --rollback restores the latest apply even
 after completion or reboot, retaining the primary user's sudo access.
 Use --require-confirmation with --apply (or --plan) for a 10-minute rollback
-timer. Test a NEW login and sudo, then repeat the same user/preset/SSH-source
-options with --confirm before the deadline and before rebooting.
+timer. Test a NEW login and sudo, then run --confirm before the deadline and
+before rebooting; it reuses the pending selection unless one is given.
 No passwords are accepted as command-line options or saved by the runner.
 --json and --explain report selection data without loading feature modules or
 running host/account preflight. --check-installed additionally reads pacman -Q.
@@ -134,7 +136,7 @@ setup_main() {
   if [[ $mode == rollback ]]; then
     ((EUID == 0)) || die 'Run rollback through sudo or a root console'
     check_platform
-    [[ ! -e $state/confirming ]] || die 'Completion is unfinished; repeat the matching --confirm before rollback'
+    [[ ! -e $state/confirming ]] || die 'Completion is unfinished; run --confirm before rollback'
     if [[ -f $state/pending ]]; then
       transaction=$(cat "$state/pending")
     elif [[ -f $state/last-apply ]]; then
@@ -149,6 +151,21 @@ setup_main() {
     systemctl stop aska-bootstrap-rollback.timer 2>/dev/null || true
     printf 'Previous managed configuration restored.\n'
     exit 0
+  fi
+  # With no selection options, repeat what the unfinished or latest completed
+  # apply recorded. Any explicit selection is used exactly as given instead.
+  if [[ ${#requested_presets[@]} == 0 && -z $desktop_choice && -z $ssh_source ]]; then
+    load_saved_selection
+    if [[ -n $saved_selection_source ]]; then
+      [[ $user_selected == false || $admin_user == "$saved_admin" ]] ||
+        die "--user $admin_user differs from the saved primary user $saved_admin"
+      admin_user=$saved_admin
+      user_selected=true
+      ssh_source=$saved_ssh_source
+      requested_presets=("${saved_presets[@]}")
+      printf 'Using the saved selection from the %s: user %s; presets %s%s\n' \
+        "$saved_selection_source" "$admin_user" "${saved_presets[*]}" "${ssh_source:+; SSH source $ssh_source}"
+    fi
   fi
   if [[ $user_selected == false ]]; then
     admin_user=${SUDO_USER:-$(id -un)}
@@ -224,7 +241,7 @@ setup_main() {
       [[ $(passwd -S root | awk '{print $2}') == L ]] || die 'Root password is not locked; complete setup first'
       exit 0 ;;
   esac
-  [[ ! -e $state/confirming ]] || die 'Confirmation is unfinished; repeat the matching --confirm before applying again'
+  [[ ! -e $state/confirming ]] || die 'Confirmation is unfinished; run --confirm before applying again'
   [[ ! -e $state/pending ]] || die 'An apply is pending; finish it with --confirm or run --rollback'
   root_preflight
   pacman -Syu --needed "${packages[@]}"
@@ -242,7 +259,7 @@ setup_main() {
   printf '\nApply completed. Backup: %s\n' "$transaction"
   if [[ $require_confirmation == true ]]; then
     printf 'Within 10 minutes, test a NEW login as %s (SSH when selected, otherwise local) and password-protected sudo.\n' "$admin_user"
-    printf 'Then repeat the same preset/user/source arguments with --confirm BEFORE rebooting.\n'
+    printf 'Then run %s --confirm through sudo BEFORE rebooting; it reuses this selection.\n' "${setup_command:-./setup.sh}"
   else
     printf 'Installation complete. No confirmation is needed. Use --rollback to restore the previous managed configuration.\n'
   fi
