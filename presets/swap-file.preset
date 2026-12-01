@@ -1,0 +1,4 @@
+# Description: Disk swap file sized to RAM, on Btrfs or ext4 root
+requires base
+packages presets/swap-file.txt
+step swap-file

@@ -1,0 +1,2 @@
+# Generates the zram swap device from /etc/systemd/zram-generator.conf.
+zram-generator

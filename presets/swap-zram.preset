@@ -1,0 +1,4 @@
+# Description: Compressed swap in RAM with zram (half of RAM, at most 8 GiB)
+requires base
+packages presets/swap-zram.txt
+step swap-zram

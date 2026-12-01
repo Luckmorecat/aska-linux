@@ -202,7 +202,11 @@ setup_main() {
     if [[ -f $state/accounts ]]; then
       printf '  - Retire the earlier accounts-preset marker on completion.\n'
     fi
-    printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'
+    if has_step hibernate; then
+      printf '\nThe disk layout, kernel and network manager remain in place; hibernate may add resume parameters to boot entries.\n'
+    else
+      printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'
+    fi
     printf 'Package upgrades/dependencies are resolved at apply; this preview is not a version lock.\n'
   else
     printf 'Operation: %s\nTarget: %s\nPresets: %s\nPrimary user: %s\n' \

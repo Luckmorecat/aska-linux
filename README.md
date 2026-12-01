@@ -115,6 +115,9 @@ accepts one or more names up to the next option; repeated flags also work.
 | `ssh` | Key-only OpenSSH access for the primary user; no root SSH |
 | `chrome` | Independently installable Google Chrome and system browser fallback defaults |
 | [`docker`](docs/docker.md) | Docker Engine, Compose, and Buildx with a system daemon accessed through `sudo docker` |
+| [`swap-zram`](docs/swap.md) | Compressed swap in RAM (half of RAM, at most 8 GiB) |
+| [`swap-file`](docs/swap.md) | RAM-sized swap file on a Btrfs or ext4 root |
+| [`hibernate`](docs/swap.md#hibernate) | Suspend-to-disk into the swap file; may add resume parameters to boot entries |
 | [`game`](docs/gaming.md) | Steam, Gamescope, MangoHud/GOverlay, GameMode, and compatibility libraries |
 | [`hardware-amd`](docs/hardware.md) | AMD GPU firmware and 64/32-bit Mesa and Vulkan libraries |
 | [`hardware-nvidia`](docs/hardware.md) | NVIDIA open modules and 64/32-bit userspace for Turing and newer GPUs, using Arch's `linux` kernel |

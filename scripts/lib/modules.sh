@@ -8,6 +8,9 @@ declare -A module_files=(
   [firewall]=firewall.sh
   [guest-agent]=guest-agent.sh
   [docker]=docker.sh
+  [swap-zram]=swap-zram.sh
+  [swap-file]=swap-file.sh
+  [hibernate]=hibernate.sh
   [desktop]=desktop.sh
   [bluetooth]=bluetooth.sh
   [keyring]=keyring.sh
@@ -29,6 +32,9 @@ declare -A module_phases=(
   [firewall]='plan preflight backup configure verify'
   [guest-agent]='plan preflight configure verify'
   [docker]='plan preflight backup configure verify'
+  [swap-zram]='plan preflight backup configure verify'
+  [swap-file]='plan preflight backup configure verify'
+  [hibernate]='plan preflight backup configure verify'
   [desktop]='plan preflight backup configure verify'
   [bluetooth]='plan preflight backup configure verify'
   [keyring]='plan preflight backup configure verify'
@@ -56,6 +62,7 @@ declare -A module_exclusive=(
 # Implementation/context prerequisites must already precede their consumers.
 # A desktop-shell provider need not use the shipped Hyprland desktop core.
 declare -A module_requires=(
+  [hibernate]=swap-file
   [ssh]=admin
   [desktop]=admin
   [keyring]='admin desktop'

@@ -172,6 +172,14 @@ restores the Docker socket, Docker service, and containerd in that order.
 It grants no Docker group membership and owns no daemon or
 workload configuration. See [Docker](docker.md) for access and UFW behavior.
 
+The independent `swap-zram` and `swap-file` presets add compressed RAM swap
+and a RAM-sized swap file activated by an Aska-owned swap unit. `hibernate`
+requires `swap-file` first and reuses its path and offset helpers. Their
+recovery handlers remove only what the rolled-back apply created, stop swap
+only when free RAM can absorb it, and strip only the exact boot-entry tokens
+they added instead of restoring whole shared files. See [swap](swap.md) and
+[the boot configuration ADR](adr/0001-hibernate-edits-boot-configuration.md).
+
 ## Saved recovery
 
 A module's backup hook calls `save_file` and `save_service` for managed resources.

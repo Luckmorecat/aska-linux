@@ -1,0 +1,2 @@
+# Hibernation supports mkinitcpio images only (lsinitcpio verification).
+mkinitcpio

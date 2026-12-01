@@ -1,0 +1,4 @@
+# Description: Suspend-to-disk using the swap file; UEFI and mkinitcpio only
+requires swap-file
+packages presets/hibernate.txt
+step hibernate
