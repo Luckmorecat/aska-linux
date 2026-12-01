@@ -46,9 +46,11 @@ aska setup --list-desktops
 aska setup --list-presets
 ```
 
-Pick one desktop and any presets. `security` (firewall) is a sensible default;
-add `hardware-amd` or `hardware-nvidia` on a physical machine and `vm` only on
-QEMU/KVM.
+Pick one desktop and any presets. `recommended` is a sensible default: it adds the
+firewall, routine upkeep and CPU microcode (see [upkeep](upkeep.md)). Add
+[`swap-zram`](swap.md) if the machine has no swap; the Arch installer usually
+sets up zram swap already. Add `hardware-amd` or `hardware-nvidia` on a physical
+machine and `vm` only on QEMU/KVM.
 
 ## 3. Preview, then apply
 
@@ -56,12 +58,14 @@ Replace `alex` with your account. Setup creates it if it does not exist and
 prompts for its password.
 
 ```sh
-aska setup --user alex --desktop hyprland-waybar --preset security --plan
-sudo aska setup --user alex --desktop hyprland-waybar --preset security --apply
+aska setup --user alex --desktop hyprland-waybar --preset recommended --plan
+sudo aska setup --user alex --desktop hyprland-waybar --preset recommended --apply
 ```
 
 The preview changes nothing. Apply runs a full `pacman -Syu`, installs the
 selection, backs up the configuration it manages, and verifies the result.
+On a physical machine, pacman also asks to install the CPU microcode package
+right after the upgrade; it takes effect at the next boot.
 
 Three things apply does that you should expect:
 
@@ -91,7 +95,7 @@ sudo aska verify
 | --- | --- |
 | Check the installed selection | `sudo aska verify` |
 | Preview or reapply the same selection | `sudo aska setup --plan`, `sudo aska setup --apply` |
-| Add something | Repeat the full selection with the addition, for example `sudo aska setup --user alex --desktop hyprland-waybar --preset security docker --apply` |
+| Add something | Repeat the full selection with the addition, for example `sudo aska setup --user alex --desktop hyprland-waybar --preset recommended docker --apply` |
 | Update the system and installed components | `aska update --plan`, then `sudo aska update` |
 | Undo the latest apply's configuration | `sudo aska setup --rollback` |
 

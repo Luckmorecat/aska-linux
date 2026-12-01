@@ -111,7 +111,10 @@ accepts one or more names up to the next option; repeated flags also work.
 | Preset | Adds |
 | --- | --- |
 | `base` | Primary account, private home, password-protected sudo, and management packages |
+| [`recommended`](docs/upkeep.md) | `security`, `upkeep` and `microcode` together; a good starting point. Add `swap-zram` on a machine without swap |
 | `security` | UFW firewall with no inbound exceptions unless SSH is also selected |
+| [`upkeep`](docs/upkeep.md) | Weekly SSD trim and package cache cleanup, clock sync, a 200 MB journal cap, `systemd-oomd`, and manual pages |
+| [`microcode`](docs/upkeep.md#microcode) | Intel or AMD CPU microcode on a physical machine; nothing in a virtual machine |
 | `ssh` | Key-only OpenSSH access for the primary user; no root SSH |
 | `chrome` | Independently installable Google Chrome and system browser fallback defaults |
 | [`docker`](docs/docker.md) | Docker Engine, Compose, and Buildx with a system daemon accessed through `sudo docker` |

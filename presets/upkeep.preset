@@ -1,0 +1,4 @@
+# Description: Base plus weekly trim and package cache cleanup, clock sync, a journal size cap and systemd-oomd
+requires base
+packages presets/upkeep.txt
+step upkeep

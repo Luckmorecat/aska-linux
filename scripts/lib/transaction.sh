@@ -59,6 +59,11 @@ save_service() {
 # activity without restarting an already running unit or its dependants.
 save_unit() {
   local unit=$1 properties key value loaded= enabled= active=
+  # Rollback rebuilds the unit name from these suffixes only.
+  case $unit in
+    *.service|*.socket|*.timer) ;;
+    *) die "Cannot back up $unit: rollback restores only service, socket and timer units" ;;
+  esac
   properties=$(systemctl show --property=LoadState,UnitFileState,ActiveState "$unit") ||
     die "Cannot read systemd state for $unit; aborting before configuration"
   while IFS='=' read -r key value; do
@@ -172,7 +177,7 @@ done < "$transaction/absent"
 run_recovery after-files "$restore_mode" "$state"
 while read -r service enabled active action; do
   unit=$service
-  [[ $unit == *.socket ]] || unit+=.service
+  [[ $unit == *.socket || $unit == *.timer ]] || unit+=.service
   action=${action:-restart}
   if [[ ( $active != active && $active != inactive ) || ( $action != restart && $action != start ) ]]; then
     printf 'Invalid saved activity for %s; skipping unit restoration.\n' "$unit" >&2

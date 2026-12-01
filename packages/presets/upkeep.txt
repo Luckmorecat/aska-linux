@@ -1,0 +1,5 @@
+# Routine upkeep. paccache.timer comes from pacman-contrib.
+pacman-contrib
+man-db
+less
+bash-completion

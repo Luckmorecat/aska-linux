@@ -180,10 +180,34 @@ only when free RAM can absorb it, and strip only the exact boot-entry tokens
 they added instead of restoring whole shared files. See [swap](swap.md) and
 [the boot configuration ADR](adr/0001-hibernate-edits-boot-configuration.md).
 
+The independent `upkeep` preset selects `pacman-contrib`, `man-db`, `less` and
+`bash-completion`. Its module enables `fstrim.timer`, `paccache.timer`,
+`systemd-oomd` and, unless another time daemon is installed or running,
+`systemd-timesyncd`. It owns the journald drop-in
+`/etc/systemd/journald.conf.d/50-aska-upkeep.conf` and refuses a different
+existing file at that path. It does not restart journald. Backup saves each
+unit it enables; the oomd service is saved before its socket, because disabling
+the service also disables the socket. Recovery removes the drop-in only when
+that apply created it. Upkeep owns no pacman, microcode, initramfs or boot
+configuration.
+
+The independent `microcode` preset has no manifest, because the package
+depends on the CPU. Its module's `install` phase installs `intel-ucode` or
+`amd-ucode` after the official package transaction and relies on the
+mkinitcpio pacman hook to rebuild the initramfs. In a virtual machine or on an
+unknown vendor it does nothing. It never edits `mkinitcpio.conf` or boot loader
+entries; when it cannot find the `microcode` hook it warns instead of failing.
+It has no backup phase, because rollback does not remove packages.
+
+`recommended` is a bundle preset: only `requires security`, `requires upkeep`
+and `requires microcode`. Swap stays a separate choice, because `swap-zram`
+refuses the zram configuration the Arch installer writes by default. It has no module of its own. See
+[upkeep and microcode](upkeep.md).
+
 ## Saved recovery
 
 A module's backup hook calls `save_file` and `save_service` for managed resources.
-`save_unit UNIT start` also accepts sockets and preserves an already active
+`save_unit UNIT start` also accepts sockets and timers and preserves an already active
 daemon when its configuration does not need reloading. Backup requires a
 loaded unit with readable, restorable enablement and activity.
 Desktop also saves the default boot target. All selected backup hooks finish
