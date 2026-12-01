@@ -66,7 +66,12 @@ Super is usually the Windows key. The starter keyboard layout is US; change
 | Super+D | Noctalia launcher; unbound in minimal Niri |
 | Super+Shift+E | Request logout with Niri confirmation |
 | Print | Niri screenshot picker |
-| Volume keys | PipeWire volume/mute |
+| Volume and microphone mute keys | PipeWire volume/mute |
+| Brightness keys | Screen brightness in 5% steps |
+| Play, next and previous keys | Control the active media player |
+
+An account that already has its own `config.kdl` keeps it and does not get
+bindings added later.
 
 Minimal Niri starts `aska-niri-idle.service` and `aska-polkit-agent.service`
 through Niri's startup configuration. They stop with the graphical session.

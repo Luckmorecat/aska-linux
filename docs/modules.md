@@ -190,8 +190,8 @@ images and other boot loaders are refused in privileged preflight. It shares
 only the token it recorded. See [AppArmor](apparmor.md) and
 [the second boot configuration ADR](adr/0002-apparmor-edits-boot-entries.md).
 
-The independent `upkeep` preset selects `pacman-contrib`, `man-db`, `less` and
-`bash-completion`. Its module enables `fstrim.timer`, `paccache.timer`,
+The independent `upkeep` preset selects `pacman-contrib`, `man-db`, `less`,
+`bash-completion`, `unzip`, `7zip` and `fwupd`. Its module enables `fstrim.timer`, `paccache.timer`,
 `systemd-oomd` and, unless another time daemon is installed or running,
 `systemd-timesyncd`. It owns the journald drop-in
 `/etc/systemd/journald.conf.d/50-aska-upkeep.conf` and refuses a different

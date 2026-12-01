@@ -1,5 +1,6 @@
 -- Aska Waybar desktop. This file belongs to you after first login.
 hl.on("hyprland.start", function()
+    hl.exec_cmd("xdg-user-dirs-update")
     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")

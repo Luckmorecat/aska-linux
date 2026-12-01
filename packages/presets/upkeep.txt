@@ -3,3 +3,8 @@ pacman-contrib
 man-db
 less
 bash-completion
+# Archive tools.
+unzip
+7zip
+# Firmware updates on request with fwupdmgr; nothing runs on its own.
+fwupd

@@ -10,8 +10,17 @@ wireplumber
 rtkit
 wl-clipboard
 grim
+# Region selection for screenshots.
+slurp
+# Brightness and media keys.
+brightnessctl
+playerctl
+# Standard home folders and removable drives.
+xdg-user-dirs
+udisks2
 polkit
 ttf-dejavu
 noto-fonts
+noto-fonts-emoji
 mesa
 xdg-utils

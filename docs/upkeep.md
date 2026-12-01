@@ -6,7 +6,7 @@ any desktop or without one.
 
 | Preset | Adds |
 | --- | --- |
-| `upkeep` | Weekly SSD trim, weekly package cache cleanup, clock sync, a journal size cap, `systemd-oomd`, and the `man-db`, `less` and `bash-completion` packages |
+| `upkeep` | Weekly SSD trim, weekly package cache cleanup, clock sync, a journal size cap, `systemd-oomd`, and the `man-db`, `less`, `bash-completion`, `unzip`, `7zip` and `fwupd` packages |
 | `microcode` | The Intel or AMD CPU microcode package on a physical machine; nothing in a virtual machine |
 | `gpu` | The driver packages for the detected AMD, Intel or NVIDIA graphics; nothing in a virtual machine. See [hardware](hardware.md#automatic-choice) |
 | `recommended` | `security`, `upkeep`, `microcode` and `gpu` together |
@@ -52,6 +52,11 @@ Upkeep enables these systemd units and starts them:
 
 Upkeep never edits `/etc/pacman.conf` and never touches microcode, the
 initramfs or the boot loader.
+
+### Firmware updates
+
+Upkeep installs `fwupd` but runs nothing. To check for and install firmware
+updates yourself, run `fwupdmgr refresh`, then `fwupdmgr update`.
 
 ### Clock sync
 

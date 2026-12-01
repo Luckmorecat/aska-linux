@@ -108,6 +108,15 @@ its native systemd graphical-session integration; UWSM is not required.
 | Super + mouse drag | Move with left button; resize with right button |
 | Super + L | Lock with Hyprlock |
 | Super + Shift + E | Log out and return to tuigreet |
+| Print | Screenshot of the whole screen |
+| Shift + Print | Screenshot of a region you select |
+| Volume and microphone mute keys | PipeWire volume and mute |
+| Brightness keys | Screen brightness in 5% steps |
+| Play, next and previous keys | Control the active media player |
+
+Screenshots are saved to `Pictures/Screenshots` and copied to the clipboard.
+These bindings are in the starter `hyprland.lua`. An account that already has
+its own copy keeps it; copy the lines from `/etc/aska/desktop/hypr/hyprland.lua`.
 
 Super is usually the Windows key. The Waybar starter uses compact, 28-pixel-high
 floating groups inspired by [Lucid](https://github.com/Sn3akyy1/lucid): five

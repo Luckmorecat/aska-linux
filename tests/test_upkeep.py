@@ -548,7 +548,7 @@ class RecommendedSelectionTests(unittest.TestCase):
                 for name in ['admin', 'firewall', 'upkeep', 'microcode', 'gpu']:
                     self.assertEqual(modules.count(name), 1)
                 packages = [package['name'] for package in report['packages']]
-                for name in ['ufw', 'pacman-contrib', 'man-db', 'less', 'bash-completion']:
+                for name in ['ufw', 'pacman-contrib', 'man-db', 'less', 'bash-completion', 'unzip', '7zip', 'fwupd']:
                     self.assertEqual(packages.count(name), 1)
         report = self.report('--preset', 'recommended')
         self.assertEqual(report['selection']['presets'], ['base', 'security', 'upkeep', 'microcode', 'gpu', 'recommended'])
