@@ -118,6 +118,7 @@ accepts one or more names up to the next option; repeated flags also work.
 | `ssh` | Key-only OpenSSH access for the primary user; no root SSH |
 | `chrome` | Independently installable Google Chrome and system browser fallback defaults |
 | [`docker`](docs/docker.md) | Docker Engine, Compose, and Buildx with a system daemon accessed through `sudo docker` |
+| [`apparmor`](docs/apparmor.md) | AppArmor with its stock profiles; may add an `lsm=` kernel parameter to systemd-boot entries, active after a reboot |
 | [`swap-zram`](docs/swap.md) | Compressed swap in RAM (half of RAM, at most 8 GiB) |
 | [`swap-file`](docs/swap.md) | RAM-sized swap file on a Btrfs or ext4 root |
 | [`hibernate`](docs/swap.md#hibernate) | Suspend-to-disk into the swap file; may add resume parameters to boot entries |

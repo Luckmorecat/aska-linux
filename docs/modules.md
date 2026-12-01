@@ -180,6 +180,16 @@ only when free RAM can absorb it, and strip only the exact boot-entry tokens
 they added instead of restoring whole shared files. See [swap](swap.md) and
 [the boot configuration ADR](adr/0001-hibernate-edits-boot-configuration.md).
 
+The independent `apparmor` preset selects the `apparmor` package. Its module
+enables `apparmor.service` and, when AppArmor is not active in the running
+kernel, appends one `lsm=` token to the systemd-boot entries for this root.
+The token is built from `/sys/kernel/security/lsm`. Entries with any other `lsm=`,
+`security=` or `apparmor=` parameters, generated entries, unified kernel
+images and other boot loaders are refused in privileged preflight. It shares
+`scripts/lib/boot-entries.sh` with `hibernate`; its recovery handler strips
+only the token it recorded. See [AppArmor](apparmor.md) and
+[the second boot configuration ADR](adr/0002-apparmor-edits-boot-entries.md).
+
 The independent `upkeep` preset selects `pacman-contrib`, `man-db`, `less` and
 `bash-completion`. Its module enables `fstrim.timer`, `paccache.timer`,
 `systemd-oomd` and, unless another time daemon is installed or running,

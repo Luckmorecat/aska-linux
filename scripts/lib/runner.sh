@@ -202,7 +202,11 @@ setup_main() {
     if [[ -f $state/accounts ]]; then
       printf '  - Retire the earlier accounts-preset marker on completion.\n'
     fi
-    if has_step hibernate; then
+    if has_step hibernate && has_step apparmor; then
+      printf '\nThe disk layout, kernel and network manager remain in place; hibernate and apparmor may add kernel parameters to boot entries.\n'
+    elif has_step apparmor; then
+      printf '\nThe disk layout, kernel and network manager remain in place; apparmor may add an lsm= parameter to boot entries.\n'
+    elif has_step hibernate; then
       printf '\nThe disk layout, kernel and network manager remain in place; hibernate may add resume parameters to boot entries.\n'
     else
       printf '\nThe installed disk layout, bootloader, kernel and network manager remain in place.\n'

@@ -1,0 +1,2 @@
+# AppArmor userspace: the profile loader, the aa-* tools and the stock profiles.
+apparmor

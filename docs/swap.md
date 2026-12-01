@@ -85,7 +85,7 @@ The drop-in is installed in both cases. It does nothing with `systemd` hooks,
 so switching hooks later stays safe. The busybox path also requires booting
 with systemd-boot, no `/etc/kernel/cmdline`, and no unified kernel images (their
 command line is embedded). Entries already carrying
-different `resume=` parameters are refused.
+different `resume=` parameters, or with CRLF line ends, are refused.
 
 `aska verify` checks that the built images contain resume support. On the
 busybox path it also checks that every entry's `resume_offset` still matches
@@ -108,7 +108,7 @@ and is written unencrypted unless the root filesystem itself is encrypted.
   - Before that, it checks there is enough free RAM to take back the swapped pages, and stops with a message if not.
 - hibernate:
   - Removes the drop-in.
-  - Removes only the exact `resume` tokens it appended, so later edits to the entries are kept.
+  - Removes only the exact `resume` tokens it appended, so later edits to the entries are kept and the rest of each entry stays byte for byte.
   - Rebuilds the images when the apply had rebuilt them.
 
 A file or entry that an earlier apply created is left in place. To remove swap

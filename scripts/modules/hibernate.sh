@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$project_dir/scripts/lib/config-files.sh"
+source "$project_dir/scripts/lib/boot-entries.sh"
 # Uses swap-file helpers; module_requires places swap-file first.
 
 module_hibernate_dropin=etc/mkinitcpio.conf.d/90-aska-resume.conf
@@ -34,26 +35,6 @@ module_hibernate_kind() {
   fi
 }
 
-module_hibernate_boot_path() {
-  bootctl --print-boot-path 2>/dev/null
-}
-
-module_hibernate_root_token() {
-  tr ' ' '\n' < /proc/cmdline | grep -m1 '^root='
-}
-
-# Type 1 entries that boot this root filesystem.
-module_hibernate_entries() {
-  local boot root entry
-  boot=$(module_hibernate_boot_path) || return 1
-  root=$(module_hibernate_root_token) || return 1
-  for entry in "$boot"/loader/entries/*.conf; do
-    [[ -f $entry && ! -L $entry ]] || continue
-    awk -v root="$root" '$1 == "options" { for (i = 2; i <= NF; i++) if ($i == root) found = 1 }
-      END { exit !found }' "$entry" && printf '%s\n' "$entry"
-  done
-}
-
 module_hibernate_tokens() {
   local path uuid offset
   path=$(module_swap_file_path) || return 1
@@ -66,8 +47,7 @@ module_hibernate_tokens() {
 
 # Prints the entry's resume tokens, if any.
 module_hibernate_entry_tokens() {
-  awk '$1 == "options" { for (i = 2; i <= NF; i++) if ($i ~ /^resume(_offset)?=/) found = found (found == "" ? "" : " ") $i }
-    END { print found }' "$1"
+  boot_entries_tokens "$1" '^resume(_offset)?='
 }
 
 # "kernel<TAB>image<TAB>type" per mkinitcpio preset, from its default build,
@@ -115,7 +95,7 @@ module_hibernate_plan() {
 }
 
 module_hibernate_preflight() {
-  local kind version files entry tokens current images image needed free boot generator
+  local kind version files entry tokens current images image needed free boot generator loader
   case $1 in
     unprivileged)
       files=$(module_hibernate_sources) || return 1
@@ -147,19 +127,22 @@ module_hibernate_preflight() {
           die 'Native resume through UEFI needs systemd 255 or newer'
         return 0
       fi
-      grep -qs 'systemd-boot' <(tr -d '\0' < /sys/firmware/efi/efivars/LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f) ||
+      loader=/sys/firmware/efi/efivars/LoaderInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+      [[ -r $loader ]] && tr -d '\0' < "$loader" | grep -q 'systemd-boot' ||
         die 'udev-based initramfs hibernation requires booting with systemd-boot'
       [[ ! -e /etc/kernel/cmdline ]] ||
         die 'Boot entries are generated from /etc/kernel/cmdline; add resume= there manually instead'
-      boot=$(module_hibernate_boot_path) || die 'Cannot locate the systemd-boot boot path'
-      entry=$(module_hibernate_entries) || true
+      boot=$(boot_entries_path) || die 'Cannot locate the systemd-boot boot path'
+      entry=$(boot_entries_for_root) || true
       [[ -n $entry ]] || die "No systemd-boot entry in $boot/loader/entries boots this root"
       tokens=$(module_hibernate_tokens 2>/dev/null) || tokens=
       while IFS= read -r entry; do
-        current=$(module_hibernate_entry_tokens "$entry")
+        current=$(module_hibernate_entry_tokens "$entry") || die "Cannot read boot entry $entry"
+        # An appended parameter after a CRLF line end would not reach the kernel.
+        ! grep -q $'\r' "$entry" || die "CRLF line ends in $entry need review before hibernate"
         [[ -z $current || $current == "$tokens" ]] ||
           die "Existing resume parameters in $entry need review before hibernate"
-      done < <(module_hibernate_entries)
+      done < <(boot_entries_for_root)
       # mkinitcpio -P rewrites the default and fallback image of every preset.
       images=$(module_hibernate_images | xargs -d '\n' stat -c %s | awk '{ s += 2 * $1 } END { print s + 0 }')
       image=$(module_hibernate_images | head -n 1)
@@ -182,16 +165,32 @@ module_hibernate_backup() {
   save_recovery after-files module_hibernate_restore_images
 }
 
-# Remove only the exact tokens this transaction appended, leaving later edits.
+# Remove only the exact tokens this transaction appended, each with the one
+# separator before it. Everything else in the entry stays byte for byte.
 module_hibernate_restore_entries() {
   local transaction=$1 entry tokens failed=0 temporary
   while IFS=$'\t' read -r entry tokens; do
     [[ -f $entry && ! -L $entry && -n $tokens ]] || continue
     temporary=$entry.aska-restore
     if awk -v tokens="$tokens" '
-        BEGIN { n = split(tokens, drop, " "); for (i = 1; i <= n; i++) skip[drop[i]] = 1 }
-        $1 == "options" { line = $1; for (i = 2; i <= NF; i++) if (!($i in skip)) line = line " " $i; print line; next }
+        function strip(line, token,    out, position, size, before, after) {
+          out = ""; size = length(token)
+          while ((position = index(line, token)) > 0) {
+            before = substr(line, position - 1, 1); after = substr(line, position + size, 1)
+            if (position > 1 && before ~ /[ \t]/ && (after == "" || after ~ /[ \t]/))
+              out = out substr(line, 1, position - 2)
+            else
+              out = out substr(line, 1, position + size - 1)
+            line = substr(line, position + size)
+          }
+          return out line
+        }
+        BEGIN { count = split(tokens, drop, " ") }
+        $1 == "options" { line = $0; for (i = 1; i <= count; i++) line = strip(line, drop[i]); print line; next }
         { print }' "$entry" > "$temporary"; then
+      # Best effort: FAT has no per-file mode or owner to copy.
+      chmod --reference="$entry" "$temporary" 2>/dev/null || true
+      chown --reference="$entry" "$temporary" 2>/dev/null || true
       sync "$temporary" && mv -T -- "$temporary" "$entry" || failed=1
     else
       rm -f -- "$temporary"
@@ -206,16 +205,6 @@ module_hibernate_restore_images() {
   grep -qx 'rebuild=yes' "$transaction/hibernate-state" || return 0
   # The drop-in was restored as absent before this phase.
   mkinitcpio -P
-}
-
-module_hibernate_write_entry() {
-  local entry=$1 tokens=$2 temporary=$1.aska-new
-  # Append to the last options line; systemd-boot joins repeated lines.
-  awk -v tokens="$tokens" '
-    { lines[NR] = $0; if ($1 == "options") last = NR }
-    END { for (i = 1; i <= NR; i++) print (i == last ? lines[i] " " tokens : lines[i]) }' "$entry" > "$temporary"
-  sync "$temporary"
-  mv -T -- "$temporary" "$entry"
 }
 
 module_hibernate_configure() {
@@ -237,9 +226,10 @@ module_hibernate_configure() {
   tokens=$(module_hibernate_tokens) || die 'Cannot determine the swap file resume location'
   while IFS= read -r entry; do
     [[ -z $(module_hibernate_entry_tokens "$entry") ]] || continue
-    module_hibernate_write_entry "$entry" "$tokens"
+    # Record first: stripping tokens that were never written leaves the entry as it is.
     printf '%s\t%s\n' "$entry" "$tokens" >> "$transaction/hibernate-entries"
-  done < <(module_hibernate_entries)
+    boot_entries_append "$entry" "$tokens"
+  done < <(boot_entries_for_root)
 }
 
 module_hibernate_verify() {
@@ -266,7 +256,7 @@ module_hibernate_verify() {
     while IFS= read -r entry; do
       [[ $(module_hibernate_entry_tokens "$entry") == "$tokens" ]] ||
         die "Boot entry resume parameters are stale or missing: $entry (expected $tokens)"
-    done < <(module_hibernate_entries)
+    done < <(boot_entries_for_root)
     if [[ " $(cat /proc/cmdline) " != *" ${tokens% *} "* || " $(cat /proc/cmdline) " != *" ${tokens#* } "* ]]; then
       printf 'Hibernation configured; reboot before the first hibernation.\n'
     fi

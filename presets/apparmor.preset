@@ -1,0 +1,4 @@
+# Description: Base plus AppArmor; may add an lsm= kernel parameter to systemd-boot entries
+requires base
+packages presets/apparmor.txt
+step apparmor

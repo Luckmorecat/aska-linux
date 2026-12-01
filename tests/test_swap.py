@@ -117,7 +117,7 @@ module_hibernate_kind || echo unsupported
         entry = self.write_entry('a.conf', 'root=UUID=r rw')
         entry.write_text(entry.read_text() + 'options quiet\n')
         result = self.bash('hibernate', r'''
-module_hibernate_write_entry "$1" 'resume=UUID=r resume_offset=533760'
+boot_entries_append "$1" 'resume=UUID=r resume_offset=533760'
 module_hibernate_entry_tokens "$1"
 ''', str(entry))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -138,6 +138,52 @@ module_hibernate_entry_tokens "$1"
         self.assertIn('options root=UUID=r rw quiet\n', edited.read_text())
         self.assertIn('options root=UUID=r rw resume=UUID=x\n', untouched.read_text())
         self.assertEqual(sorted(path.name for path in self.root.glob('*.conf')), ['a.conf', 'b.conf'])
+
+    def test_append_and_recovery_keep_whitespace_quotes_and_mode(self):
+        entry = self.root / 'a.conf'
+        before = 'title\tAska\noptions\troot=UUID=r  rw   "foo=a  b"\tquiet\noptions  nowatchdog\n'
+        tokens = 'resume=UUID=r resume_offset=533760'
+        entry.write_text(before)
+        entry.chmod(0o600)
+        transaction = self.root / 'transaction'
+        transaction.mkdir()
+        (transaction / 'hibernate-entries').write_text(f'{entry}\t{tokens}\n')
+        result = self.bash('hibernate', 'boot_entries_append "$1" "$2"', str(entry), tokens)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(entry.read_text(), before[:-1] + f' {tokens}\n')
+        for _ in range(2):
+            result = self.bash('hibernate', 'module_hibernate_restore_entries "$1"', str(transaction))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(entry.read_text(), before)
+            self.assertEqual(entry.stat().st_mode & 0o777, 0o600)
+
+    def test_recovery_ignores_a_longer_token_that_contains_the_recorded_one(self):
+        entry = self.write_entry('a.conf', 'root=UUID=r resume=UUID=rx resume_offset=5337600')
+        before = entry.read_text()
+        transaction = self.root / 'transaction'
+        transaction.mkdir()
+        (transaction / 'hibernate-entries').write_text(f'{entry}\tresume=UUID=r resume_offset=533760\n')
+        result = self.bash('hibernate', 'module_hibernate_restore_entries "$1"', str(transaction))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(entry.read_text(), before)
+
+    def test_apparmor_and_hibernate_share_an_entry_and_undo_separately(self):
+        entry = self.write_entry('a.conf', 'root=UUID=r\trw')
+        before = entry.read_text()
+        resume, lsm = 'resume=UUID=r resume_offset=533760', 'lsm=landlock,apparmor,bpf'
+        transaction = self.root / 'transaction'
+        transaction.mkdir()
+        (transaction / 'hibernate-entries').write_text(f'{entry}\t{resume}\n')
+        (transaction / 'apparmor-entries').write_text(f'{entry}\t{lsm}\n')
+        result = self.bash('hibernate', 'boot_entries_append "$1" "$2"\nboot_entries_append "$1" "$3"',
+                           str(entry), resume, lsm)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.bash('hibernate', 'module_hibernate_restore_entries "$1"', str(transaction))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(entry.read_text(), before[:-1] + f' {lsm}\n')
+        result = self.bash('apparmor', 'module_apparmor_restore_entries "$1"', str(transaction))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(entry.read_text(), before)
 
     def test_image_recovery_rebuilds_only_after_an_aska_rebuild(self):
         transaction = self.root / 'transaction'
