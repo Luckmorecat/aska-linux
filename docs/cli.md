@@ -17,9 +17,7 @@ curl -fLO "$base/aska-cli-x86_64.pkg.tar.zst" -fLO "$base/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-While the repository is private, download with an authenticated GitHub CLI:
-`gh release download --repo Luckmorecat/aska-linux --pattern 'aska-cli-*' --pattern SHA256SUMS`.
-Replace `latest/download` with `download/v0.2.0` to pin a release.
+Replace `latest/download` with `download/v0.3.0` to pin a release.
 
 The checksum detects a corrupted or truncated download. It comes from the same
 place as the package, so it does not authenticate it: the trust is in HTTPS and
@@ -131,7 +129,7 @@ If completion was interrupted, run `sudo aska setup --confirm` first.
 ## CLI versions and upgrades
 
 `VERSION` is the CLI's MAJOR.MINOR.PATCH release; `aska --version` reports it.
-`pacman -Q aska-cli` also reports the package revision (for example `0.2.0-1`).
+`pacman -Q aska-cli` also reports the package revision (for example `0.3.0-1`).
 Bump the CLI release when shipped behavior/resources change and bump the package
 revision for packaging-only corrections. Build metadata and per-source hashes
 are installed at `/usr/share/doc/aska-cli/build-info.json`, including the source
@@ -218,9 +216,9 @@ As an unprivileged maintainer with Arch packaging tools and Python:
 python scripts/package-cli.py prepare .local/cli-build
 cd .local/cli-build
 makepkg --cleanbuild --clean
-pacman -Qip aska-cli-0.2.0-1-x86_64.pkg.tar.zst
-pacman -Qlp aska-cli-0.2.0-1-x86_64.pkg.tar.zst
-sha256sum aska-cli-0.2.0-1-x86_64.pkg.tar.zst
+pacman -Qip aska-cli-0.3.0-1-x86_64.pkg.tar.zst
+pacman -Qlp aska-cli-0.3.0-1-x86_64.pkg.tar.zst
+sha256sum aska-cli-0.3.0-1-x86_64.pkg.tar.zst
 ```
 
 Use an empty build directory for each preparation; `--pkgrel N` selects the

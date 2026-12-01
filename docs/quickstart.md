@@ -27,14 +27,6 @@ sudo pacman -Syu
 sudo pacman -U ./aska-cli-x86_64.pkg.tar.zst
 ```
 
-While the repository is private, `curl` cannot fetch release files. Use an
-authenticated GitHub CLI instead of the `curl` line:
-
-```sh
-gh release download --repo Luckmorecat/aska-linux \
-  --pattern aska-cli-x86_64.pkg.tar.zst --pattern SHA256SUMS
-```
-
 See [release downloads](cli.md#install-a-package) for what the checksum does
 and does not prove, and [local builds](cli.md#build-and-inspect-locally) for
 building the package yourself.
