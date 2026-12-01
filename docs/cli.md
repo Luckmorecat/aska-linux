@@ -79,8 +79,8 @@ defaults to that user and sudo to its invoking user. Root must supply `--user`
 without setup selections.
 
 Use `--preset base` for a setup without a desktop. Add `vm` only for a VM;
-choose `hardware-amd`/`hardware-nvidia` explicitly for relevant physical hardware.
-The `game` and GPU presets require multilib preparation as described in the
+choose `gpu` (part of `recommended`) or `hardware-amd`/`hardware-nvidia` for relevant physical hardware.
+The `game`, `hardware-amd` and `hardware-nvidia` presets require multilib preparation as described in the
 source bootstrap guide. Optional `ssh` requires a public key; `security` with
 `ssh` also requires `--ssh-from IPV4`.
 

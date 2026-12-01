@@ -536,30 +536,30 @@ class RecommendedSelectionTests(unittest.TestCase):
 
     def test_bundle_pulls_in_each_member_once(self):
         for arguments in [['--preset', 'recommended'],
-                          ['--preset', 'recommended', 'security', 'upkeep', 'microcode', 'recommended'],
+                          ['--preset', 'recommended', 'security', 'upkeep', 'microcode', 'gpu', 'recommended'],
                           ['--preset', 'upkeep', '--preset', 'recommended', '--desktop', 'hyprland']]:
             with self.subTest(arguments=arguments):
                 report = self.report(*arguments)
                 self.assertEqual(report['checks']['selection'], 'passed')
                 presets = report['selection']['presets']
-                for name in ['base', 'security', 'upkeep', 'microcode', 'recommended']:
+                for name in ['base', 'security', 'upkeep', 'microcode', 'gpu', 'recommended']:
                     self.assertEqual(presets.count(name), 1)
                 modules = [module['id'] for module in report['selection']['modules']]
-                for name in ['admin', 'firewall', 'upkeep', 'microcode']:
+                for name in ['admin', 'firewall', 'upkeep', 'microcode', 'gpu']:
                     self.assertEqual(modules.count(name), 1)
                 packages = [package['name'] for package in report['packages']]
                 for name in ['ufw', 'pacman-contrib', 'man-db', 'less', 'bash-completion']:
                     self.assertEqual(packages.count(name), 1)
         report = self.report('--preset', 'recommended')
-        self.assertEqual(report['selection']['presets'], ['base', 'security', 'upkeep', 'microcode', 'recommended'])
+        self.assertEqual(report['selection']['presets'], ['base', 'security', 'upkeep', 'microcode', 'gpu', 'recommended'])
         self.assertNotIn('swap-zram', [module['id'] for module in report['selection']['modules']])
         self.assertEqual([module['id'] for module in report['selection']['modules']],
-                         ['admin', 'firewall', 'upkeep', 'microcode'])
+                         ['admin', 'firewall', 'upkeep', 'microcode', 'gpu'])
 
     def test_bundle_contains_only_requires_lines(self):
         lines = [line for line in (PROJECT / 'presets/recommended.preset').read_text().splitlines()
                  if line and not line.startswith('#')]
-        self.assertEqual(lines, ['requires security', 'requires upkeep', 'requires microcode'])
+        self.assertEqual(lines, ['requires security', 'requires upkeep', 'requires microcode', 'requires gpu'])
 
     def test_members_are_independent_and_base_selects_none_of_them(self):
         for preset, module, absent in [('upkeep', 'upkeep', 'microcode'), ('microcode', 'microcode', 'upkeep')]:

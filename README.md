@@ -111,7 +111,7 @@ accepts one or more names up to the next option; repeated flags also work.
 | Preset | Adds |
 | --- | --- |
 | `base` | Primary account, private home, password-protected sudo, and management packages |
-| [`recommended`](docs/upkeep.md) | `security`, `upkeep` and `microcode` together; a good starting point. Add `swap-zram` on a machine without swap |
+| [`recommended`](docs/upkeep.md) | `security`, `upkeep`, `microcode` and `gpu` together; a good starting point. Add `swap-zram` on a machine without swap |
 | `security` | UFW firewall with no inbound exceptions unless SSH is also selected |
 | [`upkeep`](docs/upkeep.md) | Weekly SSD trim and package cache cleanup, clock sync, a 200 MB journal cap, `systemd-oomd`, and manual pages |
 | [`microcode`](docs/upkeep.md#microcode) | Intel or AMD CPU microcode on a physical machine; nothing in a virtual machine |
@@ -123,6 +123,7 @@ accepts one or more names up to the next option; repeated flags also work.
 | [`swap-file`](docs/swap.md) | RAM-sized swap file on a Btrfs or ext4 root |
 | [`hibernate`](docs/swap.md#hibernate) | Suspend-to-disk into the swap file; may add resume parameters to boot entries |
 | [`game`](docs/gaming.md) | Steam, Gamescope, MangoHud/GOverlay, GameMode, and compatibility libraries |
+| [`gpu`](docs/hardware.md#automatic-choice) | GPU drivers chosen for the detected AMD, Intel or NVIDIA graphics; nothing in a virtual machine |
 | [`hardware-amd`](docs/hardware.md) | AMD GPU firmware and 64/32-bit Mesa and Vulkan libraries |
 | [`hardware-nvidia`](docs/hardware.md) | NVIDIA open modules and 64/32-bit userspace for Turing and newer GPUs, using Arch's `linux` kernel |
 | `vm` | QEMU guest agent; select only on QEMU/KVM |

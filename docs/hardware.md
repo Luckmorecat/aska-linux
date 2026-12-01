@@ -3,7 +3,46 @@
 Aska targets physical x86-64 Arch machines. The VM playground provides repeatable
 bootstrap and recovery tests; it does not establish physical GPU compatibility.
 Install and boot Arch with working storage and networking before using
-`setup.sh`. Select GPU support explicitly alongside the desktop preset.
+`setup.sh`. Let the `gpu` preset choose the GPU packages, or select them
+explicitly.
+
+## Automatic choice
+
+The `gpu` preset, which is part of `recommended`, reads the display devices on
+the PCI bus and installs the packages for what it finds. It installs them after
+the full package upgrade, with pacman's usual confirmation. The preview lists
+each device it found and the packages it would install.
+
+| Detected | Packages |
+| --- | --- |
+| AMD GPU | `linux-firmware-amdgpu`, `mesa`, `vulkan-radeon` |
+| AMD GPU bound to the older `radeon` driver | `linux-firmware-radeon`, `mesa` |
+| Intel GPU | `mesa`, `vulkan-intel`, `intel-media-driver` |
+| NVIDIA GPU, Turing or newer, with Arch's `linux` kernel installed | `nvidia-open`, `nvidia-utils` |
+
+A machine with two GPUs, such as a laptop with Intel and NVIDIA graphics, gets
+both sets. Display routing and render offload still need your own setup.
+
+The preset differs from `hardware-amd` and `hardware-nvidia` in these ways:
+
+- It adds the matching `lib32-` libraries only when `[multilib]` is already
+  enabled. Otherwise it leaves them out and says so, instead of stopping.
+  Enable `[multilib]` and apply again to add them.
+- It decides whether an NVIDIA GPU is Turing or newer from the PCI device ID:
+  IDs from `0x1e00` upward count as supported. For an older NVIDIA GPU, or when
+  the `linux` kernel is not installed, it installs no NVIDIA driver and prints
+  a note. The machine keeps the driver it already uses.
+- In a virtual machine, or when it finds no AMD, Intel or NVIDIA display
+  device, it does nothing and says why.
+
+The preset only installs packages. It removes nothing, so a driver you
+installed yourself stays. Verification fails if a chosen package is missing.
+The device ID rule and the driver sets are not yet tested on physical hardware.
+
+## Explicit selections
+
+Select `hardware-amd` or `hardware-nvidia` when you want a fixed package set
+that always includes the 32-bit libraries. You can combine either with `gpu`.
 
 ## GPU selections
 
@@ -35,8 +74,8 @@ firmware, 64/32-bit Mesa OpenGL, and RADV Vulkan. It does not select the legacy
 The NVIDIA preset uses the open kernel modules with NVIDIA's matching 64/32-bit
 userspace and GSP firmware. GTX 16-series and RTX 20-series onward are examples of Turing
 or newer hardware. Older Maxwell/Pascal/Volta GPUs are outside this preset.
-Check the current upstream supported-device list before selecting it; Aska does
-not infer GPU generation from PCI IDs or claim compatibility from package
+Check the current upstream supported-device list before selecting it; this preset
+does not infer GPU generation from PCI IDs or claim compatibility from package
 installation alone.
 
 `nvidia-open` is built for Arch's `linux` kernel. The runner refuses this preset

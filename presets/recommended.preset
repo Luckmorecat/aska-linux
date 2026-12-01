@@ -1,4 +1,5 @@
-# Description: Recommended starting point: firewall, routine upkeep and CPU microcode
+# Description: Recommended starting point: firewall, routine upkeep, CPU microcode and GPU drivers
 requires security
 requires upkeep
 requires microcode
+requires gpu

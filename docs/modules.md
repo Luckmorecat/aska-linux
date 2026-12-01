@@ -209,8 +209,14 @@ unknown vendor it does nothing. It never edits `mkinitcpio.conf` or boot loader
 entries; when it cannot find the `microcode` hook it warns instead of failing.
 It has no backup phase, because rollback does not remove packages.
 
-`recommended` is a bundle preset: only `requires security`, `requires upkeep`
-and `requires microcode`. Swap stays a separate choice, because `swap-zram`
+The independent `gpu` preset works the same way. Its module reads the display
+devices under `/sys/bus/pci/devices`, chooses the AMD, Intel or NVIDIA package
+set, and installs the missing packages in the `install` phase. It adds the
+32-bit libraries only when `[multilib]` is already enabled, and it writes no
+driver, initramfs or boot configuration. See [hardware](hardware.md#automatic-choice).
+
+`recommended` is a bundle preset: only `requires security`, `requires upkeep`,
+`requires microcode` and `requires gpu`. Swap stays a separate choice, because `swap-zram`
 refuses the zram configuration the Arch installer writes by default. It has no module of its own. See
 [upkeep and microcode](upkeep.md).
 

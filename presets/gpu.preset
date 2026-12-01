@@ -1,0 +1,3 @@
+# Description: GPU drivers chosen for the detected AMD, Intel or NVIDIA graphics; no change in virtual machines
+requires base
+step gpu

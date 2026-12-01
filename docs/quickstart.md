@@ -47,10 +47,10 @@ aska setup --list-presets
 ```
 
 Pick one desktop and any presets. `recommended` is a sensible default: it adds the
-firewall, routine upkeep and CPU microcode (see [upkeep](upkeep.md)). Add
+firewall, routine upkeep, CPU microcode and the GPU drivers for the graphics it
+detects (see [upkeep](upkeep.md) and [hardware](hardware.md)). Add
 [`swap-zram`](swap.md) if the machine has no swap; the Arch installer usually
-sets up zram swap already. Add `hardware-amd` or `hardware-nvidia` on a physical
-machine and `vm` only on QEMU/KVM.
+sets up zram swap already. Add `vm` only on QEMU/KVM.
 
 ## 3. Preview, then apply
 
@@ -65,7 +65,7 @@ sudo aska setup --user alex --desktop hyprland-waybar --preset recommended --app
 The preview changes nothing. Apply runs a full `pacman -Syu`, installs the
 selection, backs up the configuration it manages, and verifies the result.
 On a physical machine, pacman also asks to install the CPU microcode package
-right after the upgrade; it takes effect at the next boot.
+and the GPU drivers right after the upgrade; both take effect at the next boot.
 
 Three things apply does that you should expect:
 

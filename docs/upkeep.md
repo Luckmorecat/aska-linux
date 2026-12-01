@@ -1,14 +1,15 @@
 # Upkeep, microcode and the recommended preset
 
-Three optional presets cover routine care that suits nearly any Arch machine.
-`upkeep` and `microcode` each require only `base`. All three work with any
-desktop or without one.
+These optional presets cover routine care that suits nearly any Arch machine.
+`upkeep`, `microcode` and `gpu` each require only `base`. All of them work with
+any desktop or without one.
 
 | Preset | Adds |
 | --- | --- |
 | `upkeep` | Weekly SSD trim, weekly package cache cleanup, clock sync, a journal size cap, `systemd-oomd`, and the `man-db`, `less` and `bash-completion` packages |
 | `microcode` | The Intel or AMD CPU microcode package on a physical machine; nothing in a virtual machine |
-| `recommended` | `security`, `upkeep` and `microcode` together |
+| `gpu` | The driver packages for the detected AMD, Intel or NVIDIA graphics; nothing in a virtual machine. See [hardware](hardware.md#automatic-choice) |
+| `recommended` | `security`, `upkeep`, `microcode` and `gpu` together |
 
 Preview and apply the recommended starting point:
 
@@ -32,7 +33,7 @@ changing anything:
   path.
 
 In that case, select the other members by name instead, for example
-`--preset upkeep microcode`.
+`--preset upkeep microcode gpu`.
 
 Swap is not part of the bundle, because the Arch installer (archinstall) sets
 up zram swap by default and [`swap-zram`](swap.md) refuses a zram
