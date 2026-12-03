@@ -20,8 +20,10 @@ class BluetoothTests(unittest.TestCase):
         self.enabled.write_text('disabled\n')
         self.active.write_text('inactive\n')
         self.trace.touch()
+        # The module registry loads the unit helper ahead of every module.
         (self.root / 'module.sh').write_text(
-            (PROJECT / 'scripts/modules/bluetooth.sh').read_text()
+            (PROJECT / 'scripts/lib/unit-status.sh').read_text()
+            + (PROJECT / 'scripts/modules/bluetooth.sh').read_text()
             .replace('/sys/class/bluetooth', str(self.subsystem)))
         (self.root / 'transaction.sh').write_text(
             (PROJECT / 'scripts/lib/transaction.sh').read_text()

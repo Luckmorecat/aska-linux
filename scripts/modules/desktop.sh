@@ -3,6 +3,7 @@ source "$project_dir/scripts/lib/config-files.sh"
 
 module_desktop_plan() {
   printf '  - Install greetd/tuigreet password login on tty1; enable graphical boot.\n'
+  printf '  - Start the login screen, unless it is already running, as the last apply step; it takes over the display, so switch back to this console for the result.\n'
   printf '  - Seed missing desktop files as each user logs in; retain personal configuration.\n'
   printf '  - Use %s as the graphical administrator; no automatic login.\n' "$admin_user"
 }
@@ -177,7 +178,7 @@ module_desktop_configure() {
   chown root:root /etc/polkit-1/rules.d/40-aska-admin.rules
   chmod 0644 /etc/polkit-1/rules.d/40-aska-admin.rules
   systemctl set-default graphical.target
-  # The selected shell starts login after its own starter files are in place.
+  # The selected shell enables login after its own starter files are in place.
 }
 
 # Shell modules use the same file lifecycle; their selections remain
@@ -217,8 +218,8 @@ module_desktop_shell_configure() {
   printf '%s\n' "$shell" > /etc/aska/desktop-shell
   chown root:root /etc/aska/desktop-shell
   chmod 0644 /etc/aska/desktop-shell
-  # enable --now does not restart an existing session on reapply.
-  systemctl enable --now greetd.service
+  # module_desktop_activate starts it once the whole selection has verified.
+  systemctl enable greetd.service
 }
 
 module_desktop_shell_verify() {
@@ -244,7 +245,19 @@ module_desktop_verify() {
     [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == 0:644 ]] || die "Desktop file ownership or permissions differ: /$file"
   done <<< "$files"
   [[ $(systemctl get-default) == graphical.target ]] || die 'Graphical boot target is not selected'
-  systemctl is-enabled greetd.service
-  systemctl is-active greetd.service
+  module_unit_report greetd.service enabled
+  # A first apply verifies before login starts; activation checks it then.
+  [[ ${mode:-} == apply ]] || module_unit_report greetd.service active
   printf 'Desktop configuration checks passed; verify password login and graphics at the console.\n'
+}
+
+# greetd takes over the display, hiding the console that runs apply. Starting
+# it after verification keeps the checks readable and makes the login screen
+# mean that verification passed. start leaves a running session alone on reapply.
+module_desktop_activate() {
+  systemctl start greetd.service
+  # start returns once greetd is launched; one that cannot run its greeter exits
+  # a moment later, so let it settle before checking.
+  sleep 2
+  module_unit_report greetd.service active
 }

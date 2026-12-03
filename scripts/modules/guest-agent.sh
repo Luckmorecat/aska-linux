@@ -22,6 +22,6 @@ module_guest_agent_configure() {
 
 module_guest_agent_verify() {
   if [[ -e /dev/virtio-ports/org.qemu.guest_agent.0 ]]; then
-    systemctl is-active qemu-guest-agent.service
+    module_unit_report qemu-guest-agent.service active
   fi
 }

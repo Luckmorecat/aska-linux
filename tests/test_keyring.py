@@ -54,6 +54,7 @@ class KeyringModuleTests(unittest.TestCase):
         return subprocess.run(['bash', '-c', r'''
 set -euo pipefail
 project_dir=$1
+source "$1/scripts/lib/unit-status.sh"
 source "$2/module.sh"
 admin_home=$2/home/alex
 die() { printf '%s\n' "$*" >&2; exit 1; }

@@ -23,7 +23,7 @@ The apply sequence is: resolve/load selected modules → preflight options →
 platform check → preflight unprivileged → preflight account → plan output →
 privileged preflight → state lock → privileged preflight → official packages →
 module install → privileged preflight → all module backups → watchdog → all
-module configuration → package/module verification. Privileged checks repeat
+module configuration → package/module verification → activation. Privileged checks repeat
 because installation can introduce new conflicts. The locked check also protects
 the mutation boundary. Confirmation verifies before locking the root password.
 
@@ -53,6 +53,7 @@ is an error.
 | `backup` | Capture managed configuration and service state in the current transaction before any module configures the system |
 | `configure` | Apply the selected feature's configuration after backups and watchdog setup |
 | `verify` | Check the resulting state without modifying it |
+| `activate` | Start what would interrupt the console running apply, after verification and still inside the transaction; a failure rolls back |
 
 Run phases through `modules_run`, directly under `set -euo pipefail`. Do not
 wrap phase dispatch in `if`, `!`, `&&` or `||`: Bash would suppress `errexit`
@@ -70,6 +71,12 @@ not depend on it. Keeping machine checks separate ensures NVIDIA's kernel guard
 runs before account inspection regardless of requested preset order.
 `transaction` is valid during backup/configuration and transaction verification.
 Other verification may run without a pending transaction.
+
+The registry also loads `module_unit_report UNIT enabled|active [systemctl
+options]` from `scripts/lib/unit-status.sh`. Use it in `verify` instead of a
+bare `systemctl is-enabled` or `is-active`: it prints `UNIT: state`, so the
+report says which unit each line is about, and stops with the unit's name when
+the check fails.
 
 Read selections through `steps`, `selected_presets`, `packages`, and `has_step`.
 Modules must not change the selection arrays or registry while phases execute.
@@ -120,7 +127,10 @@ rollback. See [credential storage](keyring.md) for adoption and recovery limits.
 
 The selected shell owns its overlay, desktop selection
 marker and startup. All files/services are backed up before either configures
-the system; the shell starts greetd only after its overlay is ready. Lucid's
+the system; the shell enables greetd only after its overlay is ready, and the
+desktop core's `activate` hook starts it once the whole selection has verified,
+because greetd takes over the display. Verification during apply therefore
+checks that greetd is enabled; `--verify` and `--confirm` also require it active. Lucid's
 special package build runs in `install`, before the access watchdog. Its private
 runtime is seeded as the logging-in user, preserving existing personal files.
 Each compositor launcher uses the shared seeding library to copy missing starter
@@ -350,7 +360,7 @@ with `module_config_check_files`. See `niri-core.sh` or `hyprland-core.sh`.
 A profile provides `desktop-shell`, depends on its compositor, enumerates its
 `config/<provider>-desktop/` overlay, and calls the shared
 `module_desktop_shell_{preflight,backup,configure,verify}` helpers. Configure
-writes the overlay and `/etc/aska/desktop-shell` before starting greetd. Any
+writes the overlay and `/etc/aska/desktop-shell` before enabling greetd. Any
 additional resources must be ready first and join every lifecycle phase.
 Existing marker IDs remain `hyprland`, `waybar`, `lucid`; new IDs are `niri`
 and `noctalia`. A different installed marker is refused without migration.

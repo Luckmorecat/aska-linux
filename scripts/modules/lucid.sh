@@ -109,6 +109,6 @@ module_lucid_verify() {
   [[ ! -L /etc/modules-load.d/aska-lucid.conf && $(stat -c '%u:%a' /etc/modules-load.d/aska-lucid.conf) == 0:644 && $(cat /etc/modules-load.d/aska-lucid.conf) == bluetooth ]] || die 'Lucid Bluetooth module configuration differs'
   [[ ! -L /etc/systemd/system/greetd.service.d/50-aska-lucid.conf && $(stat -c '%u:%a' /etc/systemd/system/greetd.service.d/50-aska-lucid.conf) == 0:644 ]] || die 'Lucid login dependency permissions differ'
   cmp -s "$project_dir/config/systemd/greetd-lucid.conf" /etc/systemd/system/greetd.service.d/50-aska-lucid.conf || die 'Lucid login dependency differs'
-  systemctl is-active bluetooth.service
+  module_unit_report bluetooth.service active
   pacman -Qkk aska-lucid
 }

@@ -23,11 +23,11 @@ module_bluetooth_configure() {
 }
 
 module_bluetooth_verify() {
-  systemctl is-enabled bluetooth.service
+  module_unit_report bluetooth.service enabled
   if systemctl is-failed --quiet bluetooth.service; then
     die 'Bluetooth service failed'
   fi
   if [[ -d /sys/class/bluetooth ]]; then
-    systemctl is-active bluetooth.service
+    module_unit_report bluetooth.service active
   fi
 }

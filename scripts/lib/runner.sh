@@ -260,6 +260,8 @@ setup_main() {
   begin_transaction
   modules_run configure
   verify_setup
+  # Still inside the transaction: a login service that cannot start rolls back.
+  modules_run activate
   if [[ $require_confirmation == false ]]; then
     finish_transaction
   fi

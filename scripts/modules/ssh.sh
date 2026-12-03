@@ -125,8 +125,8 @@ module_ssh_verify_access() {
 
 module_ssh_verify() {
   module_ssh_verify_access
-  systemctl is-enabled sshd.service
-  systemctl is-active sshd.service
+  module_unit_report sshd.service enabled
+  module_unit_report sshd.service active
 }
 
 module_ssh_validate_ipv4() {

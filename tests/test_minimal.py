@@ -68,7 +68,7 @@ module_hyprland_verify
                           for path in self.system.rglob('*') if path.is_file()}, expected)
         self.assertEqual((self.system / 'etc/aska/desktop-shell').read_text(), 'hyprland\n')
         self.assertEqual(self.trace.read_text().splitlines(),
-                         ['enable --now greetd.service'] * 2)
+                         ['enable greetd.service'] * 2)
         lock = self.system / 'etc/aska/desktop/hypr/hyprlock.conf'
         lock.write_text('changed\n')
         result = self.run_lifecycle('module_hyprland_verify\n')

@@ -97,6 +97,6 @@ module_keyring_verify() {
     [[ ! -L /$file && $(stat -c '%u:%a' "/$file") == "0:$mode" ]] || die "Keyring file ownership or permissions differ: $file"
   done < <(module_keyring_files)
   [[ -f /usr/lib/security/pam_gnome_keyring.so ]] || die 'GNOME Keyring PAM module is missing'
-  systemctl --global is-enabled gnome-keyring-daemon.socket
+  module_unit_report gnome-keyring-daemon.socket enabled --global
   printf 'Keyring system configuration passed; run aska-keyring-check inside a new password-authenticated desktop session.\n'
 }

@@ -38,7 +38,8 @@ declare -A preset_seen=() package_seen=() step_seen=()
             code += f'\nmodule_{module.replace("-", "_")}_configure() {{ echo {module}-configure; }}\n'
             (self.root / 'scripts/modules' / (module + '.sh')).write_text(code)
         hooks = '\n'.join(f'module_desktop_{phase}() {{ echo desktop-{phase}; }}'
-                          for phase in ['plan', 'preflight', 'install', 'backup', 'configure', 'verify'])
+                          for phase in ['plan', 'preflight', 'install', 'backup', 'configure', 'verify',
+                                        'activate'])
         (self.root / 'scripts/modules/desktop.sh').write_text(hooks + '\n' + desktop)
         hooks = '\n'.join(f'module_waybar_{phase}() {{ :; }}'
                           for phase in ['plan', 'preflight', 'backup', 'configure', 'verify'])
@@ -61,7 +62,7 @@ load_preset desktop-hyprland
 echo resolved
 modules_load_selected
 modules_load_selected
-for phase in plan preflight install backup configure verify; do
+for phase in plan preflight install backup configure verify activate; do
   modules_run "$phase"
 done
 ''')
@@ -69,14 +70,14 @@ done
         self.assertEqual(result.stdout.splitlines(), [
             'resolved', 'desktop-loaded', 'desktop-plan', 'desktop-preflight',
             'desktop-backup', 'admin-configure',
-            'desktop-configure', 'desktop-verify'])
+            'desktop-configure', 'desktop-verify', 'desktop-activate'])
 
     def test_unselected_desktop_is_not_loaded_or_executed(self):
         self.write_modules('echo unexpected-desktop; exit 99')
         result = self.shell('''
 load_preset base
 modules_load_selected
-for phase in plan preflight install backup configure verify; do modules_run "$phase"; done
+for phase in plan preflight install backup configure verify activate; do modules_run "$phase"; done
 ''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, 'admin-configure\n')
@@ -179,6 +180,7 @@ module_desktop_preflight() { record "preflight-$1"; }
 module_desktop_backup() { record backup-desktop; }
 module_desktop_configure() { record configure-desktop; }
 module_desktop_verify() { record verify-desktop; }
+module_desktop_activate() { record activate-desktop; }
 ''')
             # This test isolates the runner's phase ordering from compositor/shell IO.
             with (root / 'scripts/modules/bluetooth.sh').open('a') as script:
@@ -212,7 +214,8 @@ arm_rollback() { record watchdog; }
                 'preflight-privileged', 'preflight-privileged',
                 'official-packages', 'chrome-install', 'preflight-privileged',
                 'backup-etc/sudoers.d/10-admin', 'backup-desktop', 'watchdog',
-                'configure-admin', 'configure-desktop', 'verify-desktop'])
+                'configure-admin', 'configure-desktop', 'verify-desktop',
+                'activate-desktop'])
 
 
 class RunnerExtensionTests(unittest.TestCase):
@@ -362,6 +365,53 @@ module_sample_tool_verify() { record verify-sample; }
             'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
             'configure-admin', 'configure-sample', 'restore-request-1'])
 
+    def add_activation(self):
+        with (self.root / 'scripts/lib/modules.sh').open('a') as registry:
+            registry.write("\nmodule_phases[sample-tool]+=' activate'\n")
+        with (self.root / 'scripts/modules/sample-tool.sh').open('a') as module:
+            module.write(r"""
+module_sample_tool_activate() {
+  record activate-sample
+  if [[ ${TEST_FAILURE:-} == activate ]]; then false; record swallowed-failure; fi
+}
+""")
+
+    def test_activation_follows_verification_and_precedes_completion(self):
+        self.add_activation()
+        result = self.run_cli('--apply', '--preset', 'sample-tool')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.trace(), [
+            'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
+            'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample',
+            'activate-sample', 'lock-root'])
+        self.assertTrue((self.root / 'state/last-apply').exists())
+
+    def test_activation_failure_requests_recovery_before_completion(self):
+        self.add_activation()
+        result = self.run_cli('--apply', '--preset', 'sample-tool', failure='activate')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.trace(), [
+            'official-packages', 'install-sample', 'backup-admin', 'backup-sample',
+            'configure-admin', 'configure-sample', 'verify-admin', 'verify-sample',
+            'activate-sample', 'restore-request-1'])
+        self.assertFalse((self.root / 'state/last-apply').exists())
+
+    def test_verification_alone_never_activates(self):
+        self.add_activation()
+        with (self.root / 'scripts/lib/transaction.sh').open('a') as script:
+            script.write(r"""
+passwd() {
+  if [[ $* == '-S root' ]]; then echo 'root L'; return; fi
+  [[ $* == '-l root' ]] || exit 99; record lock-root
+}
+""")
+        result = self.run_cli('--apply', '--preset', 'sample-tool')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.root / 'trace').unlink()
+        result = self.run_cli('--verify', '--preset', 'sample-tool')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.trace(), ['verify-admin', 'verify-sample'])
+
     def test_timed_confirmation_is_explicit_and_does_not_finalize_apply(self):
         result = self.run_cli('--apply', '--preset', 'sample-tool', '--require-confirmation')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -396,6 +446,46 @@ module_sample_tool_verify() { record verify-sample; }
         result = self.run_cli('--list-presets')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Invalid preset file', result.stderr)
+
+
+class UnitReportTests(unittest.TestCase):
+    def report(self, arguments, status, code):
+        return subprocess.run(['bash', '-c', r"""
+set -euo pipefail
+source "$1/scripts/lib/unit-status.sh"
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+systemctl() {
+  printf 'systemctl %s\n' "$*" >&2
+  [[ -z $TEST_STATUS ]] || printf '%s\n' "$TEST_STATUS"
+  return "$TEST_CODE"
+}
+module_unit_report $TEST_ARGUMENTS
+echo continued
+""", 'test', str(PROJECT)], text=True, capture_output=True,
+                              env={**os.environ, 'TEST_ARGUMENTS': arguments,
+                                   'TEST_STATUS': status, 'TEST_CODE': str(code)})
+
+    def test_passing_check_names_the_unit_beside_its_state(self):
+        for arguments, status, command in [
+                ('greetd.service enabled', 'enabled', 'is-enabled greetd.service'),
+                ('ufw.service active', 'active', 'is-active ufw.service'),
+                ('gnome-keyring-daemon.socket enabled --global', 'enabled',
+                 '--global is-enabled gnome-keyring-daemon.socket')]:
+            with self.subTest(arguments=arguments):
+                result = self.report(arguments, status, 0)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                unit = arguments.split()[0]
+                self.assertEqual(result.stdout, f'{unit}: {status}\ncontinued\n')
+                self.assertEqual(result.stderr, f'systemctl {command}\n')
+
+    def test_failing_check_stops_and_names_the_unit_and_reported_state(self):
+        for status, message in [('inactive', 'sshd.service is not active (inactive)'),
+                                ('', 'sshd.service is not active')]:
+            with self.subTest(status=status):
+                result = self.report('sshd.service active', status, 3)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, '')
+                self.assertTrue(result.stderr.endswith(f'Error: {message}\n'), result.stderr)
 
 
 if __name__ == '__main__':

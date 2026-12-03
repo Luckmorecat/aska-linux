@@ -256,5 +256,80 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
                     self.assertFalse(trace.exists(), trace.read_text() if trace.exists() else '')
 
 
+class LoginActivationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.trace = Path(self.temp.name) / 'trace'
+
+    def run_desktop(self, body, mode, active='inactive', start='ok'):
+        # File comparisons pass here; the login service checks are under test.
+        return subprocess.run(['bash', '-c', r"""
+set -euo pipefail
+project_dir=$1
+mode=$2
+admin_user=alex
+source "$project_dir/scripts/lib/modules.sh"
+source "$project_dir/scripts/modules/desktop.sh"
+die() { printf '%s\n' "$*" >&2; exit 1; }
+module_desktop_files() { echo etc/greetd/config.toml; }
+module_desktop_launcher() { echo /usr/local/bin/aska-niri; }
+cmp() { :; }
+stat() { echo 0:644; }
+sleep() { printf 'sleep %s\n' "$*" >> "$TEST_TRACE"; }
+systemctl() {
+  printf '%s\n' "$*" >> "$TEST_TRACE"
+  case "$*" in
+    get-default) echo graphical.target ;;
+    'is-enabled greetd.service') echo enabled ;;
+    'is-active greetd.service') echo "$TEST_ACTIVE"; [[ $TEST_ACTIVE == active ]] ;;
+    'start greetd.service')
+      [[ $TEST_START != fail ]] || return 1
+      [[ $TEST_START != stays-inactive ]] || return 0
+      TEST_ACTIVE=active ;;
+    *) printf 'Unexpected systemctl: %s\n' "$*" >&2; exit 99 ;;
+  esac
+}
+""" + body, 'test', str(PROJECT), mode], text=True, capture_output=True,
+                              env={**os.environ, 'TEST_TRACE': str(self.trace),
+                                   'TEST_ACTIVE': active, 'TEST_START': start})
+
+    def calls(self):
+        return self.trace.read_text().splitlines() if self.trace.exists() else []
+
+    def test_apply_verifies_enablement_before_login_has_started(self):
+        result = self.run_desktop('module_desktop_verify\n', 'apply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('greetd.service: enabled\n', result.stdout)
+        self.assertNotIn('greetd.service: active', result.stdout)
+        self.assertEqual(self.calls(), ['get-default', 'is-enabled greetd.service'])
+
+    def test_later_verification_requires_running_login(self):
+        for mode in ['verify', 'confirm']:
+            for active in ['active', 'inactive']:
+                with self.subTest(mode=mode, active=active):
+                    result = self.run_desktop('module_desktop_verify\n', mode, active=active)
+                    if active == 'active':
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn('greetd.service: enabled\ngreetd.service: active\n', result.stdout)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn('greetd.service is not active (inactive)', result.stderr)
+                        self.assertNotIn('checks passed', result.stdout)
+
+    def test_activation_starts_login_and_requires_it_to_run(self):
+        result = self.run_desktop('module_desktop_activate\n', 'apply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'greetd.service: active\n')
+        # A greeter that cannot run exits just after starting; the check waits for that.
+        self.assertEqual(self.calls(), ['start greetd.service', 'sleep 2', 'is-active greetd.service'])
+        for start in ['fail', 'stays-inactive']:
+            with self.subTest(start=start):
+                result = self.run_desktop('module_desktop_activate\necho unexpectedly-continued\n',
+                                          'apply', start=start)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('unexpectedly-continued', result.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

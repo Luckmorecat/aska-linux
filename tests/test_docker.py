@@ -60,8 +60,10 @@ esac
                      for field in ('enabled', 'active'))
 
     def run_module(self, body, **env):
+        # The module registry loads the unit helper ahead of every module.
         (self.root / 'module.sh').write_text(
-            (PROJECT / 'scripts/modules/docker.sh').read_text())
+            (PROJECT / 'scripts/lib/unit-status.sh').read_text()
+            + (PROJECT / 'scripts/modules/docker.sh').read_text())
         # Model the packaged units' dependencies: starting Docker activates its
         # socket and runtime; stopping Docker alone leaves its socket listening.
         return subprocess.run(['bash', '-c', r'''

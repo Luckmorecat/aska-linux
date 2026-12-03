@@ -240,7 +240,7 @@ fi
         self.assertLess(configured.index('modprobe bluetooth'),
                         configured.index('start bluetooth.service'))
         self.assertLess(configured.index('start bluetooth.service'),
-                        configured.index('enable --now greetd.service'))
+                        configured.index('enable greetd.service'))
         backup = Path((state / 'pending').read_text().strip())
         self.assertEqual((backup / 'services').read_text().splitlines().count(
             'bluetooth disabled inactive'), 1)

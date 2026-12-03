@@ -2,6 +2,7 @@
 # Registry data is safe to load while parsing presets. Module code is loaded
 # separately, only after all selected presets have been validated.
 source "${BASH_SOURCE[0]%/*}/diagnostics.sh"
+source "${BASH_SOURCE[0]%/*}/unit-status.sh"
 declare -A module_files=(
   [admin]=admin.sh
   [ssh]=ssh.sh
@@ -43,7 +44,7 @@ declare -A module_phases=(
   [upkeep]='plan preflight backup configure verify'
   [microcode]='plan install verify'
   [gpu]='plan install verify'
-  [desktop]='plan preflight backup configure verify'
+  [desktop]='plan preflight backup configure verify activate'
   [bluetooth]='plan preflight backup configure verify'
   [keyring]='plan preflight backup configure verify'
   [chrome]='plan preflight install backup configure verify'
@@ -165,7 +166,7 @@ modules_run() {
   local phase=$1 module hook
   shift
   case $phase in
-    plan|preflight|install|backup|configure|verify) ;;
+    plan|preflight|install|backup|configure|verify|activate) ;;
     *) die "Unknown module phase: $phase" ;;
   esac
   for module in "${steps[@]}"; do

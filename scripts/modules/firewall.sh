@@ -115,6 +115,6 @@ module_firewall_verify() {
     "$tool" -S FORWARD | grep -qx -- '-P FORWARD DROP'
     "$tool" -S OUTPUT | grep -qx -- '-P OUTPUT ACCEPT'
   done
-  systemctl is-enabled ufw.service
-  systemctl is-active ufw.service
+  module_unit_report ufw.service enabled
+  module_unit_report ufw.service active
 }

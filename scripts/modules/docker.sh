@@ -47,9 +47,9 @@ module_docker_verify() {
   for unit in containerd.service docker.service; do
     enabled=$(systemctl is-enabled "$unit") && [[ $enabled == enabled ]] ||
       die "$unit must be persistently enabled"
-    systemctl is-active "$unit"
+    module_unit_report "$unit" active
   done
-  systemctl is-active docker.socket
+  module_unit_report docker.socket active
   module_docker_cli info >/dev/null
   module_docker_cli compose version
   module_docker_cli buildx version

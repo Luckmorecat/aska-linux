@@ -9,7 +9,8 @@ confirmation, repeat runs and every edge case.
 - A booted x86-64 Arch installation with networking. Aska does not partition
   disks or install the bootloader, kernel or network manager.
 - A text console such as **Ctrl+Alt+F2**. The first desktop apply refuses tty1
-  because the login greeter takes that console over.
+  because the login greeter takes that console over. Apply starts the greeter
+  as its last step; switch back to your console to read the result.
 - For `game`, `hardware-amd` or `hardware-nvidia`:
   [enable multilib first](gaming.md#enable-multilib-first).
 

@@ -165,6 +165,9 @@ Add `--preset hardware-amd` or `--preset hardware-nvidia` for the physical GPU.
 Use `--preset vm` on QEMU/KVM; ordinary virtual graphics need neither vendor
 preset. No SSH key or source address is required.
 Apply finishes after verification, with no separate confirmation or timer.
+Its last step starts the greeter, which takes over the display: a login screen
+means verification passed. Switch back to the console that ran apply (for
+example **Ctrl+Alt+F2**) to read the result.
 Make a fresh local password login on another console or at the greeter and run
 `sudo -k` then `sudo -v`. Keep the original console open until this succeeds.
 After reboot, run `sudo ./setup.sh --verify`; it checks the saved selection.
