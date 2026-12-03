@@ -1,6 +1,8 @@
 // Native Noctalia v5 starts after Niri is ready; it owns all shell services.
 spawn-at-startup "noctalia"
+// Noctalia greets a first login with its own dialog; Mod+Shift+/ shows the keys.
+hotkey-overlay { skip-at-startup; }
 binds {
-    Mod+D { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
-    Mod+L { spawn "noctalia" "msg" "session" "lock"; }
+    Mod+D hotkey-overlay-title="Run an Application: Noctalia launcher" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+L hotkey-overlay-title="Lock the Screen: Noctalia" { spawn "noctalia" "msg" "session" "lock"; }
 }

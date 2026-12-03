@@ -13,7 +13,8 @@ layout {
 spawn-at-startup "xdg-user-dirs-update"
 
 binds {
-    Mod+Return { spawn "kitty"; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Return hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty"; }
     Mod+Q { close-window; }
     Mod+Left { focus-column-left; }
     Mod+Right { focus-column-right; }
@@ -27,8 +28,14 @@ binds {
     Mod+Page_Down { focus-workspace-down; }
     Mod+Ctrl+Page_Up { move-column-to-workspace-up; }
     Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+BracketLeft { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+R { switch-preset-column-width; }
+    Mod+M { maximize-column; }
     Mod+F { fullscreen-window; }
     Mod+V { toggle-window-floating; }
+    Mod+Shift+V { switch-focus-between-floating-and-tiling; }
+    Mod+O repeat=false { toggle-overview; }
     Mod+Shift+E { quit; }
     Print { screenshot; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.5" "@DEFAULT_AUDIO_SINK@" "5%+"; }

@@ -60,15 +60,24 @@ Super is usually the Windows key. The starter keyboard layout is US; change
 | Super+Shift+arrows | Move a column or window |
 | Super+Page Up/Down | Change workspace |
 | Super+Ctrl+Page Up/Down | Move column to another workspace |
+| Super+[ / Super+] | Move a window into or out of the neighbouring column |
+| Super+R | Cycle preset column widths |
+| Super+M | Maximize the column |
 | Super+F | Fullscreen |
 | Super+V | Toggle floating |
+| Super+Shift+V | Switch focus between floating and tiled windows |
+| Super+O | Overview |
 | Super+L | Password lock through the selected profile |
 | Super+D | Noctalia launcher; unbound in minimal Niri |
 | Super+Shift+E | Request logout with Niri confirmation |
+| Super+Shift+/ | Show Niri's list of important shortcuts |
 | Print | Niri screenshot picker |
 | Volume and microphone mute keys | PipeWire volume/mute |
 | Brightness keys | Screen brightness in 5% steps |
 | Play, next and previous keys | Control the active media player |
+
+Minimal Niri shows that list at each login; Noctalia shows its own welcome
+instead, so its overlay skips the list at startup.
 
 An account that already has its own `config.kdl` keeps it and does not get
 bindings added later.

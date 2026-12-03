@@ -1,5 +1,6 @@
 """Aska's Niri session, source independence and managed-file recovery."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -189,6 +190,34 @@ fi
                 trace = (root / 'trace').read_text()
                 self.assertIn('set-default multi-user.target', trace)
                 self.assertIn('stop greetd.service', trace)
+
+    def test_key_list_has_every_standard_action_and_distinct_program_labels(self):
+        core = (PROJECT / 'config/niri-core/niri/config.kdl').read_text()
+        # Niri's key list prints "(not bound)" beside each of these it cannot find.
+        for action in ['show-hotkey-overlay', 'toggle-overview', 'close-window', 'focus-column-left',
+                       'focus-column-right', 'move-column-left', 'move-column-right',
+                       'focus-workspace-down', 'focus-workspace-up', 'move-column-to-workspace-down',
+                       'move-column-to-workspace-up', 'switch-preset-column-width', 'maximize-column',
+                       'consume-or-expel-window-left', 'consume-or-expel-window-right',
+                       'toggle-window-floating', 'switch-focus-between-floating-and-tiling',
+                       'screenshot', 'quit']:
+            with self.subTest(action=action):
+                self.assertRegex(core, rf'(?m)^\s*[A-Z]\S*[^\n{{]*\{{\s*{action}\b')
+        bind = re.compile(r'(?m)^\s*(Mod\+\S+)([^\n{]*)\{\s*spawn(?:-sh)?\s+"([^"]+)"')
+        title = re.compile(r'hotkey-overlay-title="([^"]+)"')
+        for provider in ['niri', 'noctalia']:
+            shell = (PROJECT / f'config/{provider}-desktop/niri/aska-shell.kdl').read_text()
+            labels = []
+            # The list names a program bind "Spawn PROGRAM" unless the bind has a title.
+            for key, properties, program in bind.findall(core + shell):
+                named = title.search(properties)
+                labels.append(named.group(1) if named else f'Spawn {program}')
+            with self.subTest(provider=provider):
+                self.assertGreater(len(labels), 1)
+                self.assertEqual(sorted(labels), sorted(set(labels)))
+                # Noctalia opens its own welcome at first login; minimal Niri has
+                # nothing else to teach the keys.
+                self.assertEqual('skip-at-startup' in shell, provider == 'noctalia')
 
 
 if __name__ == '__main__':

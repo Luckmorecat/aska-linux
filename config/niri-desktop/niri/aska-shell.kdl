@@ -1,5 +1,5 @@
 // Start only the minimal profile's session-bound authentication and idle tools.
 spawn-at-startup "sh" "-c" "systemctl --user daemon-reload && systemctl --user start aska-niri-idle.service aska-polkit-agent.service"
 binds {
-    Mod+L { spawn "swaylock" "-f"; }
+    Mod+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock" "-f"; }
 }
