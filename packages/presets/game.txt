@@ -6,6 +6,9 @@ lib32-mangohud
 goverlay
 # GOverlay invokes which when detecting MangoHud and other installed tools.
 which
+# GOverlay requires the virtual ttf-font-nerd. Name one provider so pacman does
+# not stop apply to ask which of some seventy fonts to install.
+ttf-jetbrains-mono-nerd
 gamemode
 lib32-gamemode
 vulkan-tools

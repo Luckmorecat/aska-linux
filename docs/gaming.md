@@ -10,7 +10,7 @@ and 32-bit graphics libraries; there are no separate gaming GPU presets.
 | Purpose | Packages selected by `game` |
 | --- | --- |
 | Steam and game presentation | `steam`, `gamescope` |
-| Overlay and configuration | `mangohud`, `lib32-mangohud`, `goverlay`, `which` (tool detection) |
+| Overlay and configuration | `mangohud`, `lib32-mangohud`, `goverlay`, `which` (tool detection), `ttf-jetbrains-mono-nerd` (GOverlay's required Nerd Font) |
 | Per-game performance settings | `gamemode`, `lib32-gamemode` |
 | Vulkan diagnostics | `vulkan-tools` |
 | Audio compatibility | `pipewire-alsa`, `openal` |

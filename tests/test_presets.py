@@ -220,6 +220,17 @@ printf 'presets=%s\npackages=%s\nsteps=%s\n' "${selected_presets[*]}" "${package
         self.assertIn("nvidia-open", packages)
         self.assertIn("steps=admin multilib hardware-amd hardware-nvidia desktop bluetooth keyring hyprland-core chrome waybar\n", result.stdout)
 
+    def test_game_names_a_provider_for_goverlays_virtual_font_requirement(self):
+        # pacman stops to ask among every ttf-font-nerd provider unless one is named.
+        shutil.copytree(PROJECT / "presets", self.root / "presets", dirs_exist_ok=True)
+        shutil.copytree(PROJECT / "packages", self.root / "packages", dirs_exist_ok=True)
+        result = self.resolve("game")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        package_line = next(line for line in result.stdout.splitlines() if line.startswith("packages="))
+        packages = package_line.removeprefix("packages=").split()
+        self.assertIn("goverlay", packages)
+        self.assertIn("ttf-jetbrains-mono-nerd", packages)
+
     def test_nvidia_cli_checks_kernel_before_account_or_package_changes(self):
         shutil.copytree(PROJECT / "scripts", self.root / "scripts")
         shutil.copytree(PROJECT / "presets", self.root / "presets", dirs_exist_ok=True)
